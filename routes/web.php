@@ -1,3 +1,4 @@
+
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
@@ -10,68 +11,104 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsurePrivilegedMfa;
 use Illuminate\Support\Facades\Route;
 
+/*
+|--------------------------------------------------------------------------
+| Public Routes
+|--------------------------------------------------------------------------
+*/
+
 Route::get('/', [PublicPlaceController::class, 'index'])
     ->name('home');
 
 Route::inertia('/about', 'about')
     ->name('about');
 
-Route::get(
-    '/restaurants/{slug}',
-    [PublicPlaceController::class, 'show']
-)->name('restaurants.show');
+Route::get('/restaurants/{slug}', [PublicPlaceController::class, 'show'])
+    ->name('restaurants.show');
 
-Route::get('/dashboard', [DashboardController::class, 'index'])
-    ->middleware(['auth', EnsureAccountIsActive::class])
-    ->name('dashboard');
+/*
+|--------------------------------------------------------------------------
+| Authenticated User Routes
+|--------------------------------------------------------------------------
+*/
 
-Route::get('/account/saved-places', [SavedPlacesPageController::class, 'index'])
-    ->middleware(['auth', EnsureAccountIsActive::class])
-    ->name('account.saved-places');
+Route::middleware([
+    'auth',
+    EnsureAccountIsActive::class,
+])->group(function (): void {
+    Route::get('/dashboard', [DashboardController::class, 'index'])
+        ->name('dashboard');
 
-Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
-    Route::get(
-        '/saved-places',
-        [SavedPlaceController::class, 'index']
-    )->name('saved-places.index');
+    Route::get('/account/saved-places', [SavedPlacesPageController::class, 'index'])
+        ->name('account.saved-places');
 
-    Route::post(
-        '/saved-places/{place}',
-        [SavedPlaceController::class, 'store']
-    )->name('saved-places.store');
+    Route::get('/saved-places', [SavedPlaceController::class, 'index'])
+        ->name('saved-places.index');
 
-    Route::delete(
-        '/saved-places/{place}',
-        [SavedPlaceController::class, 'destroy']
-    )->name('saved-places.destroy');
+    Route::post('/saved-places/{place}', [SavedPlaceController::class, 'store'])
+        ->name('saved-places.store');
+
+    Route::delete('/saved-places/{place}', [SavedPlaceController::class, 'destroy'])
+        ->name('saved-places.destroy');
 });
 
-Route::get('/admin', [AdminDashboardController::class, 'index'])
-    ->middleware([
-        'auth',
-        EnsureAccountIsActive::class,
-        EnsurePrivilegedMfa::class,
-        'role:administrator',
-    ])
-    ->name('admin.dashboard');
+/*
+|--------------------------------------------------------------------------
+| Administrator Routes
+|--------------------------------------------------------------------------
+|
+| All administrator routes require:
+| - Authentication
+| - An active account
+| - Privileged MFA assurance
+| - The administrator role
+|
+*/
 
-Route::get('/admin/users', [AdminUserController::class, 'index'])
-    ->middleware([
-        'auth',
-        EnsureAccountIsActive::class,
-        EnsurePrivilegedMfa::class,
-        'role:administrator',
-    ])
-    ->name('admin.users.index');
+Route::middleware([
+    'auth',
+    EnsureAccountIsActive::class,
+    EnsurePrivilegedMfa::class,
+    'role:administrator',
+])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function (): void {
 
-Route::get('/admin/users/{user}', [AdminUserController::class, 'show'])
-    ->middleware([
-        'auth',
-        EnsureAccountIsActive::class,
-        EnsurePrivilegedMfa::class,
-        'role:administrator',
-    ])
-    ->whereNumber('user')
-    ->name('admin.users.show');
+        // Administrator dashboard: GET /admin
+        Route::get('/', [AdminDashboardController::class, 'index'])
+            ->name('dashboard');
+
+        // Account management.
+        Route::prefix('users')
+            ->name('users.')
+            ->group(function (): void {
+
+                // GET /admin/users
+                Route::get('/', [AdminUserController::class, 'index'])
+                    ->name('index');
+
+                // GET /admin/users/{user}
+                Route::get('/{user}', [AdminUserController::class, 'show'])
+                    ->whereNumber('user')
+                    ->name('show');
+
+                // PATCH /admin/users/{user}/suspend
+                Route::patch('/{user}/suspend', [AdminUserController::class, 'suspend'])
+                    ->whereNumber('user')
+                    ->name('suspend');
+
+                // PATCH /admin/users/{user}/reactivate
+                Route::patch('/{user}/reactivate', [AdminUserController::class, 'reactivate'])
+                    ->whereNumber('user')
+                    ->name('reactivate');
+            });
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Account Settings Routes
+|--------------------------------------------------------------------------
+*/
 
 require __DIR__.'/settings.php';

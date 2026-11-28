@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\AccountStatusReasonRequest;
 use App\Models\User;
+use App\Services\Admin\AccountStatusService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -77,6 +80,42 @@ class UserController extends Controller
                 'created_at' => $account->created_at?->toISOString(),
             ],
         ]);
+    }
+
+    public function suspend(
+        AccountStatusReasonRequest $request,
+        User $user,
+        AccountStatusService $accountStatusService
+    ): RedirectResponse {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        $accountStatusService->suspend(
+            actor: $actor,
+            target: $user,
+            reason: $request->validated('reason')
+        );
+
+        return redirect()
+            ->route('admin.users.show', $user);
+    }
+
+    public function reactivate(
+        AccountStatusReasonRequest $request,
+        User $user,
+        AccountStatusService $accountStatusService
+    ): RedirectResponse {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        $accountStatusService->reactivate(
+            actor: $actor,
+            target: $user,
+            reason: $request->validated('reason')
+        );
+
+        return redirect()
+            ->route('admin.users.show', $user);
     }
 
     /** @param Builder<User> $query */
