@@ -1,0 +1,37 @@
+export type RestaurantPublicationStatus = 'draft' | 'published' | 'archived';
+
+export type DirectoryRestaurant = {
+    id: number;
+    name: string;
+    city: string;
+    publication_status: RestaurantPublicationStatus;
+};
+
+export type RestaurantDirectoryFilters = {
+    search: string;
+    status: RestaurantPublicationStatus | null;
+};
+
+export type PaginatedRestaurants = {
+    data: DirectoryRestaurant[];
+    total: number;
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    from: number | null;
+    to: number | null;
+    prev_page_url: string | null;
+    next_page_url: string | null;
+};
+
+export type RestaurantDirectoryStats = {
+    totalRestaurants: number;
+    draftRestaurants: number;
+    publishedRestaurants: number;
+};
+
+export type RestaurantDirectoryProps = {
+    restaurants: PaginatedRestaurants;
+    filters: RestaurantDirectoryFilters;
+    stats: RestaurantDirectoryStats;
+};

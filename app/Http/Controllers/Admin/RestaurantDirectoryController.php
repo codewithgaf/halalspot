@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Place;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class RestaurantDirectoryController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        abort_unless(
+            $request->user()?->can('places.update') ?? false,
+            403
+        );
+
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => [
+                'nullable',
+                'string',
+                Rule::in(['draft', 'published', 'archived']),
+            ],
+        ]);
+
+        $search = trim($validated['search'] ?? '');
+        $status = $validated['status'] ?? null;
+
+        $restaurants = Place::query()
+            ->restaurants()
+            ->select(['id', 'name', 'city', 'publication_status'])
+            ->when($search !== '', fn (Builder $query) => $this->applySearch($query, $search))
+            ->when($status !== null, fn (Builder $query) => $query->where('publication_status', $status))
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString()
+            ->through(fn (Place $place): array => [
+                'id' => $place->id,
+                'name' => $place->name,
+                'city' => $place->city,
+                'publication_status' => $place->publication_status,
+            ]);
+
+        $stats = [
+            'totalRestaurants' => Place::query()
+                ->restaurants()
+                ->count(),
+
+            'draftRestaurants' => Place::query()
+                ->restaurants()
+                ->where('publication_status', 'draft')
+                ->count(),
+
+            'publishedRestaurants' => Place::query()
+                ->restaurants()
+                ->where('publication_status', 'published')
+                ->count(),
+        ];
+
+        return Inertia::render('admin/restaurants/index', [
+            'restaurants' => $restaurants,
+            'filters' => [
+                'search' => $search,
+                'status' => $status,
+            ],
+            'stats' => $stats,
+        ]);
+    }
+
+    /** @param Builder<Place> $query */
+    private function applySearch(Builder $query, string $search): void
+    {
+        // Escape LIKE wildcards so searches match literal text.
+        $escaped = str_replace(
+            ['!', '%', '_'],
+            ['!!', '!%', '!_'],
+            mb_strtolower($search)
+        );
+
+        $term = '%'.$escaped.'%';
+
+        $query->where(function (Builder $query) use ($term): void {
+            $query->whereRaw(
+                "LOWER(name) LIKE ? ESCAPE '!'",
+                [$term]
+            )->orWhereRaw(
+                "LOWER(city) LIKE ? ESCAPE '!'",
+                [$term]
+            );
+        });
+    }
+}

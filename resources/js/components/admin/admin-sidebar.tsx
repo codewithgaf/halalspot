@@ -17,6 +17,7 @@ type AdminSidebarProps = {
 const pages = [
     { label: 'Overview', href: '/admin', icon: LayoutDashboard },
     { label: 'User directory', href: '/admin/users', icon: Users },
+    { label: 'Restaurant directory', href: '/admin/restaurants', icon: MapPin },
 ];
 
 function isActive(path: string, href: string): boolean {
