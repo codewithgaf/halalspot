@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
@@ -20,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 ])]
 class Place extends Model
 {
+    public const TYPE_RESTAURANT = 'restaurant';
+
     protected $attributes = [
         'publication_status' => 'draft',
     ];
@@ -31,6 +34,19 @@ class Place extends Model
             'longitude' => 'decimal:7',
             'published_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * Restrict a query to restaurant places.
+     *
+     * @param  Builder<Place>  $query
+     */
+    public function scopeRestaurants(Builder $query): void
+    {
+        $query->where(
+            'place_type',
+            self::TYPE_RESTAURANT
+        );
     }
 
     /**

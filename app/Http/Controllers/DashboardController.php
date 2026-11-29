@@ -13,9 +13,10 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
-        // Count only published places saved by this user.
+        // Count only published restaurants saved by this user.
         $savedPlacesCount = $user
             ->savedPlaces()
+            ->where('places.place_type', Place::TYPE_RESTAURANT)
             ->where('places.publication_status', 'published')
             ->count();
 
@@ -23,6 +24,7 @@ class DashboardController extends Controller
         // published restaurants belonging to this user.
         $recentSavedPlaces = $user
             ->savedPlaces()
+            ->where('places.place_type', Place::TYPE_RESTAURANT)
             ->where('places.publication_status', 'published')
             ->orderByPivot('created_at', 'desc')
             ->limit(3)

@@ -11,6 +11,7 @@ class PublicPlaceController extends Controller
     public function index(): Response
     {
         $places = Place::query()
+            ->restaurants()
             ->select([
                 'id',
                 'name',
@@ -40,6 +41,7 @@ class PublicPlaceController extends Controller
     public function show(string $slug): Response
     {
         $place = Place::query()
+            ->restaurants()
             ->where('slug', $slug)
             ->where('publication_status', 'published')
             ->firstOrFail();

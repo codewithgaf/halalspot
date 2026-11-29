@@ -13,6 +13,7 @@ class SavedPlacesPageController extends Controller
     {
         $savedPlaces = $request->user()
             ->savedPlaces()
+            ->where('places.place_type', Place::TYPE_RESTAURANT)
             ->where('places.publication_status', 'published')
             ->orderByPivot('created_at', 'desc')
             ->get([

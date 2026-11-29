@@ -21,6 +21,14 @@ class PublishPlace
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            // This service publishes restaurants only.
+            // Check the freshly locked database record.
+            if ($place->place_type !== Place::TYPE_RESTAURANT) {
+                throw ValidationException::withMessages([
+                    'place_type' => 'Only restaurants can be published through this workflow.',
+                ]);
+            }
+
             // Publishing an already-published place is a no-op.
             if ($place->publication_status === 'published') {
                 return $place;
