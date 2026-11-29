@@ -13,14 +13,22 @@ class DashboardController extends Controller
     {
         return Inertia::render('admin/dashboard', [
             'metrics' => [
-                'totalRestaurants' => Place::query()->count(),
+                'totalRestaurants' => Place::query()
+                    ->restaurants()
+                    ->count(),
+
                 'publishedRestaurants' => Place::query()
+                    ->restaurants()
                     ->where('publication_status', 'published')
                     ->count(),
+
                 'draftRestaurants' => Place::query()
+                    ->restaurants()
                     ->where('publication_status', 'draft')
                     ->count(),
+
                 'archivedRestaurants' => Place::query()
+                    ->restaurants()
                     ->where('publication_status', 'archived')
                     ->count(),
             ],

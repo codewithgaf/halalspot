@@ -32,3 +32,35 @@ it('does not mass assign publication fields', function () {
     expect($place->publication_status)->toBe('draft')
         ->and($place->published_at)->toBeNull();
 });
+
+it('defaults new Eloquent places to the restaurant type', function () {
+    $place = Place::create([
+        'name' => 'Default Type Restaurant',
+        'slug' => 'default-type-restaurant',
+        'city' => 'Sample City',
+    ]);
+
+    $place->refresh();
+
+    expect($place->place_type)->toBe('restaurant');
+});
+
+it('does not allow mass assignment of place_type', function () {
+    $place = Place::create([
+        'name' => 'Protected Type Restaurant',
+        'slug' => 'protected-type-restaurant',
+        'city' => 'Sample City',
+        'place_type' => 'mosque',
+    ]);
+
+    $place->refresh();
+
+    expect($place->place_type)->toBe('restaurant');
+});
+
+it('provides an explicit restaurant query scope', function () {
+    $query = Place::query()->restaurants();
+
+    expect($query->toSql())->toContain('place_type')
+        ->and($query->getBindings())->toContain('restaurant');
+});

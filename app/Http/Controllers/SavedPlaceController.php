@@ -17,6 +17,7 @@ class SavedPlaceController extends Controller
     {
         $places = $request->user()
             ->savedPlaces()
+            ->where('places.place_type', Place::TYPE_RESTAURANT)
             ->where('places.publication_status', 'published')
             ->orderByPivot('created_at', 'desc')
             ->get([
@@ -41,7 +42,11 @@ class SavedPlaceController extends Controller
      */
     public function store(Request $request, Place $place): RedirectResponse
     {
-        abort_unless($place->publication_status === 'published', 404);
+        abort_unless(
+            $place->place_type === Place::TYPE_RESTAURANT
+                && $place->publication_status === 'published',
+            404
+        );
 
         DB::table('saved_places')->insertOrIgnore([
             'user_id' => $request->user()->id,

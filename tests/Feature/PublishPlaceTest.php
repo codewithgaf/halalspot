@@ -310,3 +310,37 @@ it('rolls back publication when saving triggers an exception', function () {
     expect($place->publication_status)->toBe('draft')
         ->and($place->published_at)->toBeNull();
 });
+
+it('uses the persisted restaurant type rather than a stale model value', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole('administrator');
+
+    $place = Place::create([
+        'name' => 'Persisted Type Restaurant',
+        'slug' => 'persisted-type-restaurant',
+        'city' => 'Iligan City',
+        'address' => 'Sample Street',
+        'latitude' => 8.228,
+        'longitude' => 124.245,
+    ]);
+
+    // Simulate stale, unsaved application data.
+    $place->place_type = 'mosque';
+
+    expect($place->place_type)->toBe('mosque');
+
+    // The actual database record is still a restaurant.
+    $published = app(PublishPlace::class)->publish(
+        $admin,
+        $place
+    );
+
+    expect($published->place_type)->toBe(Place::TYPE_RESTAURANT)
+        ->and($published->publication_status)->toBe('published');
+
+    $this->assertDatabaseHas('places', [
+        'id' => $place->id,
+        'place_type' => Place::TYPE_RESTAURANT,
+        'publication_status' => 'published',
+    ]);
+});
