@@ -52,15 +52,24 @@ class RestaurantDraftController extends Controller
                 $place->save();
             });
         } catch (UniqueConstraintViolationException $exception) {
-            // Only translate a conflict on the places.slug unique index.
-            // Other unique constraint failures must not be misreported.
-            if (
-                $exception->getCode() !== '23505'
-                || ! str_contains(
+            // PostgreSQL identifies unique violations using SQLSTATE 23505.
+            $isPostgresSlugConflict =
+                $exception->getConnectionName() === 'pgsql'
+                && (string) $exception->getCode() === '23505'
+                && str_contains(
                     $exception->getMessage(),
                     '"places_slug_unique"'
-                )
-            ) {
+                );
+
+            // SQLite identifies the violated unique column in its message.
+            $isSqliteSlugConflict =
+                $exception->getConnectionName() === 'sqlite'
+                && str_contains(
+                    $exception->getMessage(),
+                    'UNIQUE constraint failed: places.slug'
+                );
+
+            if (! $isPostgresSlugConflict && ! $isSqliteSlugConflict) {
                 throw $exception;
             }
 

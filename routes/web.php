@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\RestaurantDirectoryController;
 use App\Http\Controllers\Admin\RestaurantDraftController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\DashboardController;
@@ -81,6 +82,10 @@ Route::middleware([
 
         // Restaurant draft management.
         Route::prefix('restaurants')->name('restaurants.')->group(function (): void {
+
+            // GET /admin/restaurants
+            Route::get('/', [RestaurantDirectoryController::class, 'index'])
+                ->name('index');
 
             // POST /admin/restaurants
             Route::post('/', [RestaurantDraftController::class, 'store'])
