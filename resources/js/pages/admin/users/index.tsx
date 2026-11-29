@@ -133,8 +133,9 @@ export default function UserDirectory({ users, filters, stats }: Props) {
                 </section>
                 <DirectoryPagination users={users} />
                 <p className="text-xs text-slate-500">
-                    Read-only directory. Account suspension and role changes
-                    remain unavailable in this milestone.
+                    Open an account to review details and suspend or reactivate
+                    eligible accounts. Assigned roles are shown for reference
+                    only.
                 </p>
             </div>
         </>

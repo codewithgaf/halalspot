@@ -52,7 +52,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function show(User $user): Response
+    public function show(Request $request, User $user): Response
     {
         $account = User::query()
             ->select([
@@ -72,6 +72,9 @@ class UserController extends Controller
                 'name' => $account->name,
                 'email' => $account->email,
                 'account_status' => $account->account_status,
+                // Presentation only; middleware and the status service enforce access.
+                'can_manage_status' => $request->user()->id !== $account->id
+                    && ! $account->hasRole('administrator'),
                 'roles' => $account->roles
                     ->pluck('name')
                     ->values()
