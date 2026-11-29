@@ -12,12 +12,14 @@ import {
     UserRound,
     Users,
 } from 'lucide-react';
+import { AccountStatusActions } from '@/components/admin/users/account-status-actions';
 
 type Account = {
     id: number;
     name: string;
     email: string;
     account_status: 'active' | 'suspended';
+    can_manage_status: boolean;
     roles: string[];
     email_verified: boolean;
     created_at: string | null;
@@ -82,7 +84,9 @@ export default function AccountDetails({ account }: Props) {
                             aria-hidden="true"
                             className="size-3.5 text-emerald-500"
                         />
-                        Read-only view
+                        {account.can_manage_status
+                            ? 'Account management'
+                            : 'Protected account'}
                     </span>
                 </div>
 
@@ -393,7 +397,9 @@ export default function AccountDetails({ account }: Props) {
                     </section>
                 </div>
 
-                {/* Read-only explanation */}
+                <AccountStatusActions key={account.id} account={account} />
+
+                {/* Administrator protection */}
                 <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/5">
                     <ShieldCheck
                         aria-hidden="true"
@@ -406,10 +412,10 @@ export default function AccountDetails({ account }: Props) {
                         </p>
 
                         <p className="mt-1 text-xs leading-relaxed text-emerald-800/80 dark:text-emerald-300/80">
-                            This page displays account information for
-                            administrative review only. Account suspension,
-                            reactivation, and role management are not available
-                            in this milestone.
+                            Administrators can suspend or reactivate eligible
+                            accounts with a required reason. Your own account
+                            and administrator accounts are protected. Assigned
+                            roles are shown for reference only.
                         </p>
                     </div>
                 </div>

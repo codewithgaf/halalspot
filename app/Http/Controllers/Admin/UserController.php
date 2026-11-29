@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\AccountStatusReasonRequest;
 use App\Models\User;
+use App\Services\Admin\AccountStatusService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -49,7 +52,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function show(User $user): Response
+    public function show(Request $request, User $user): Response
     {
         $account = User::query()
             ->select([
@@ -69,6 +72,9 @@ class UserController extends Controller
                 'name' => $account->name,
                 'email' => $account->email,
                 'account_status' => $account->account_status,
+                // Presentation only; middleware and the status service enforce access.
+                'can_manage_status' => $request->user()->id !== $account->id
+                    && ! $account->hasRole('administrator'),
                 'roles' => $account->roles
                     ->pluck('name')
                     ->values()
@@ -77,6 +83,42 @@ class UserController extends Controller
                 'created_at' => $account->created_at?->toISOString(),
             ],
         ]);
+    }
+
+    public function suspend(
+        AccountStatusReasonRequest $request,
+        User $user,
+        AccountStatusService $accountStatusService
+    ): RedirectResponse {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        $accountStatusService->suspend(
+            actor: $actor,
+            target: $user,
+            reason: $request->validated('reason')
+        );
+
+        return redirect()
+            ->route('admin.users.show', $user);
+    }
+
+    public function reactivate(
+        AccountStatusReasonRequest $request,
+        User $user,
+        AccountStatusService $accountStatusService
+    ): RedirectResponse {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        $accountStatusService->reactivate(
+            actor: $actor,
+            target: $user,
+            reason: $request->validated('reason')
+        );
+
+        return redirect()
+            ->route('admin.users.show', $user);
     }
 
     /** @param Builder<User> $query */

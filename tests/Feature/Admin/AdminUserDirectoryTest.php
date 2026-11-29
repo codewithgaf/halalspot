@@ -321,11 +321,12 @@ it('allows an MFA-authenticated administrator to view safe account details', fun
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/users/show')
-            ->has('account', 7)
+            ->has('account', 8)
             ->where('account.id', $member->id)
             ->where('account.name', 'Amina Hassan')
             ->where('account.email', 'amina@example.test')
             ->where('account.account_status', 'active')
+            ->where('account.can_manage_status', true)
             ->where('account.roles', ['user'])
             ->where('account.email_verified', true)
             ->missing('account.password')
@@ -343,6 +344,68 @@ it('prevents ordinary users from viewing account details', function () {
 
     $this->actingAs($member)
         ->get("/admin/users/{$target->id}")
+        ->assertForbidden();
+});
+
+it('derives account status eligibility from trusted roles and current status', function (string $role, string $status, bool $eligible) {
+    $admin = User::factory()->create();
+    $admin->assignRole('administrator');
+
+    $target = User::factory()->create(['account_status' => $status]);
+    $target->assignRole($role);
+
+    // An administrator remains protected even if they also have a member role.
+    if ($role === 'administrator') {
+        $target->assignRole('user');
+    }
+
+    loginAdminWithMfa($admin);
+
+    $this->get(route('admin.users.show', $target))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/users/show')
+            ->has('account', 8)
+            ->where('account.can_manage_status', $eligible)
+            ->where('account.account_status', $status)
+        );
+})->with([
+    'active member' => ['user', 'active', true],
+    'suspended member' => ['user', 'suspended', true],
+    'active moderator' => ['moderator', 'active', true],
+    'suspended moderator' => ['moderator', 'suspended', true],
+    'active administrator' => ['administrator', 'active', false],
+    'suspended administrator' => ['administrator', 'suspended', false],
+]);
+
+it('marks the current administrators own account as protected', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole('administrator');
+
+    loginAdminWithMfa($admin);
+
+    $this->get(route('admin.users.show', $admin))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/users/show')
+            ->where('account.can_manage_status', false)
+        );
+});
+
+it('prevents guests from viewing account details', function () {
+    $target = User::factory()->create();
+
+    $this->get(route('admin.users.show', $target))
+        ->assertRedirect(route('login'));
+});
+
+it('prevents moderators from viewing account details', function () {
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+    $target = User::factory()->create();
+
+    $this->actingAs($moderator)
+        ->get(route('admin.users.show', $target))
         ->assertForbidden();
 });
 
