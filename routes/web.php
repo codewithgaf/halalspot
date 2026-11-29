@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\RestaurantDraftController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PublicPlaceController;
@@ -77,6 +78,19 @@ Route::middleware([
         // Administrator dashboard: GET /admin
         Route::get('/', [AdminDashboardController::class, 'index'])
             ->name('dashboard');
+
+        // Restaurant draft management.
+        Route::prefix('restaurants')->name('restaurants.')->group(function (): void {
+
+            // POST /admin/restaurants
+            Route::post('/', [RestaurantDraftController::class, 'store'])
+                ->name('store');
+
+            // PATCH /admin/restaurants/{place}
+            Route::patch('/{place}', [RestaurantDraftController::class, 'update'])
+                ->whereNumber('place')
+                ->name('update');
+        });
 
         // Account management.
         Route::prefix('users')
