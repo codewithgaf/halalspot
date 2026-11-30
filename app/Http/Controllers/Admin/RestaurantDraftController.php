@@ -6,17 +6,35 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreRestaurantDraftRequest;
 use App\Http\Requests\Admin\UpdateRestaurantDraftRequest;
 use App\Models\Place;
+use App\Services\RestaurantPhotoStorage;
+use App\Support\PhilippineLocalityDirectory;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+use RuntimeException;
+use Throwable;
 
 class RestaurantDraftController extends Controller
 {
-    public function store(StoreRestaurantDraftRequest $request): RedirectResponse
+    public function store(StoreRestaurantDraftRequest $request, RestaurantPhotoStorage $storage): RedirectResponse
     {
         $validated = $request->validated();
+
+        if (! empty($validated['locality_code'])) {
+            $locality = app(PhilippineLocalityDirectory::class)
+                ->find($validated['locality_code']);
+
+            // The Form Request already validated this code.
+            $validated['city'] = $locality['name'];
+            $validated['province'] = $locality['province'];
+        }
 
         $slug = Str::slug($validated['name']);
 
@@ -47,11 +65,36 @@ class RestaurantDraftController extends Controller
         $place->publication_status = 'draft';
         $place->published_at = null;
 
+        $storedPaths = [];
+
         try {
-            DB::transaction(function () use ($place): void {
+            DB::transaction(function () use (
+                $place,
+                $request,
+                $validated,
+                $storage,
+                &$storedPaths
+            ): void {
                 $place->save();
+
+                $this->storePhotos(
+                    $place,
+                    $request->file('photos', []),
+                    (int) ($validated['cover_photo_index'] ?? 0),
+                    $storedPaths,
+                    $storage
+                );
             });
-        } catch (UniqueConstraintViolationException $exception) {
+        } catch (Throwable $exception) {
+            // Database rollback cannot undo filesystem writes.
+            if ($storedPaths !== []) {
+                Storage::disk('local')->delete($storedPaths);
+            }
+
+            if (! $exception instanceof UniqueConstraintViolationException) {
+                throw $exception;
+            }
+
             // PostgreSQL identifies unique violations using SQLSTATE 23505.
             $isPostgresSlugConflict =
                 $exception->getConnectionName() === 'pgsql'
@@ -78,7 +121,24 @@ class RestaurantDraftController extends Controller
             ]);
         }
 
-        return redirect()->route('admin.dashboard');
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Restaurant draft created successfully.',
+        ]);
+
+        return redirect()->route('admin.restaurants.index');
+    }
+
+    public function create(Request $request, PhilippineLocalityDirectory $directory): Response
+    {
+        abort_unless(
+            $request->user()?->can('create', Place::class) ?? false,
+            403
+        );
+
+        return Inertia::render('admin/restaurants/create', [
+            'provinces' => $directory->provinces(),
+        ]);
     }
 
     public function update(UpdateRestaurantDraftRequest $request, Place $place): RedirectResponse
@@ -125,5 +185,32 @@ class RestaurantDraftController extends Controller
         });
 
         return redirect()->route('admin.dashboard');
+    }
+
+    /**
+     * Store validated restaurant photos on the private disk.
+     *
+     * @param  array<int, mixed>  $photos
+     * @param  array<int, string>  $storedPaths
+     */
+    private function storePhotos(Place $place, array $photos, int $coverIndex, array &$storedPaths, RestaurantPhotoStorage $storage): void
+    {
+        foreach ($photos as $index => $photo) {
+            if (! $photo instanceof UploadedFile) {
+                throw new RuntimeException(
+                    'Invalid restaurant photo upload.'
+                );
+            }
+
+            $path = $storage->store($photo, (int) $place->id);
+
+            $storedPaths[] = $path;
+
+            $place->photos()->create([
+                'path' => $path,
+                'position' => $index + 1,
+                'is_cover' => $index === $coverIndex,
+            ]);
+        }
     }
 }

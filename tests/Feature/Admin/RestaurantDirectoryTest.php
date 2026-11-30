@@ -401,3 +401,57 @@ it('shows global restaurant statistics independently of directory filters', func
                 ->etc()
         );
 });
+
+it('includes the cover photo URL without exposing private paths', function () {
+    Storage::fake('local');
+
+    // Reuse the existing MFA-authenticated administrator
+    // helper from RestaurantDirectoryTest.php.
+    signInRestaurantDirectoryAdministrator();
+
+    $restaurant = Place::query()->create([
+        'name' => 'Photo Directory Restaurant',
+        'slug' => 'photo-directory-restaurant',
+        'city' => 'Iligan City',
+        'country_code' => 'PH',
+    ]);
+
+    $photo = $restaurant->photos()->create([
+        'path' => "restaurant-photos/{$restaurant->id}/sample.jpg",
+        'position' => 1,
+        'is_cover' => true,
+    ]);
+
+    $this->get('/admin/restaurants')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/restaurants/index')
+            ->where(
+                'restaurants.data.0.cover_photo_url',
+                route('admin.places.photos.show', [
+                    'place' => $restaurant->id,
+                    'photo' => $photo->id,
+                ])
+            )
+            ->missing('restaurants.data.0.path')
+        );
+});
+
+it('returns null for restaurants without a cover photo', function () {
+    signInRestaurantDirectoryAdministrator();
+
+    $restaurant = Place::query()->create([
+        'name' => 'Restaurant Without Cover',
+        'slug' => 'restaurant-without-cover',
+        'city' => 'Iligan City',
+        'country_code' => 'PH',
+    ]);
+
+    $this->get('/admin/restaurants')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/restaurants/index')
+            ->where('restaurants.data.0.id', $restaurant->id)
+            ->where('restaurants.data.0.cover_photo_url', null)
+        );
+});

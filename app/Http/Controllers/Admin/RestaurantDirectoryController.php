@@ -34,17 +34,28 @@ class RestaurantDirectoryController extends Controller
         $restaurants = Place::query()
             ->restaurants()
             ->select(['id', 'name', 'city', 'publication_status'])
+            ->with(['photos' => fn ($query) => $query->where('is_cover', true)])
             ->when($search !== '', fn (Builder $query) => $this->applySearch($query, $search))
             ->when($status !== null, fn (Builder $query) => $query->where('publication_status', $status))
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString()
-            ->through(fn (Place $place): array => [
-                'id' => $place->id,
-                'name' => $place->name,
-                'city' => $place->city,
-                'publication_status' => $place->publication_status,
-            ]);
+            ->through(function (Place $place): array {
+                $cover = $place->photos->first();
+
+                return [
+                    'id' => $place->id,
+                    'name' => $place->name,
+                    'city' => $place->city,
+                    'publication_status' => $place->publication_status,
+                    'cover_photo_url' => $cover
+                        ? route('admin.places.photos.show', [
+                            'place' => $place->id,
+                            'photo' => $cover->id,
+                        ])
+                        : null,
+                ];
+            });
 
         $stats = [
             'totalRestaurants' => Place::query()

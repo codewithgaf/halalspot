@@ -1,10 +1,17 @@
 <?php
 
 use App\Models\Place;
+use App\Models\PlacePhoto;
 use App\Models\User;
+use App\Services\RestaurantPhotoStorage;
+use App\Support\PhilippineLocalityDirectory;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
 use PragmaRX\Google2FA\Google2FA;
@@ -90,8 +97,8 @@ it('allows an MFA-authenticated administrator to create a restaurant draft', fun
     // An authorized administrator creates a restaurant draft.
     $this->post('/admin/restaurants', [
         'name' => 'Sample Iligan Restaurant',
-        'city' => 'Iligan City',
-    ])->assertRedirect();
+        'city' => 'Iligan City', ])
+        ->assertRedirect(route('admin.restaurants.index'));
 
     $place = Place::query()
         ->where('slug', 'sample-iligan-restaurant')
@@ -101,6 +108,25 @@ it('allows an MFA-authenticated administrator to create a restaurant draft', fun
         ->and($place->place_type)->toBe(Place::TYPE_RESTAURANT)
         ->and($place->publication_status)->toBe('draft')
         ->and($place->published_at)->toBeNull();
+});
+
+it('rejects more than five restaurant photos', function () {
+    Storage::fake('local');
+    signInRestaurantDraftAdministrator();
+
+    $photos = collect(range(1, 6))
+        ->map(fn ($n) => UploadedFile::fake()->image("photo-{$n}.jpg"))
+        ->all();
+
+    $this->post('/admin/restaurants', [
+        'name' => 'Photo Limit Restaurant',
+        'city' => 'Iligan City',
+        'photos' => $photos,
+        'cover_photo_index' => 0,
+    ])->assertSessionHasErrors('photos');
+
+    $this->assertDatabaseCount('places', 0);
+    expect(Storage::disk('local')->allFiles())->toBeEmpty();
 });
 
 it('ignores protected fields submitted during restaurant draft creation', function () {
@@ -403,4 +429,334 @@ it('rejects a restaurant draft with one null coordinate', function () {
     ])->assertSessionHasErrors(['longitude']);
 
     $this->assertDatabaseCount('places', 0);
+});
+
+it('redirects guests from the restaurant creation page', function () {
+    $this->get(route('admin.restaurants.create'))
+        ->assertRedirect(route('login'));
+});
+
+it('forbids ordinary users from viewing the restaurant creation page', function () {
+    $user = User::factory()->create();
+    $user->assignRole('user');
+
+    $this->actingAs($user)
+        ->get(route('admin.restaurants.create'))
+        ->assertForbidden();
+});
+
+it('requires MFA assurance to view the restaurant creation page', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole('administrator');
+
+    $this->actingAs($admin)
+        ->get(route('admin.restaurants.create'))
+        ->assertForbidden();
+});
+
+it('forbids administrators without restaurant creation permission', function () {
+    $admin = signInRestaurantDraftAdministrator();
+
+    $role = $admin->roles()->firstOrFail();
+    $role->revokePermissionTo('places.create');
+
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->get(route('admin.restaurants.create'))
+        ->assertForbidden();
+});
+
+it('allows authorized administrators to view the restaurant creation page', function () {
+    $this->withoutVite();
+
+    $admin = signInRestaurantDraftAdministrator();
+
+    expect($admin->can('create', Place::class))->toBeTrue();
+
+    $this->get(route('admin.restaurants.create'))
+        ->assertOk()
+        ->assertInertia(
+            fn (Assert $page) => $page
+                ->component('admin/restaurants/create')
+                ->etc()
+        );
+});
+
+it('resolves the city and province from a valid locality code', function () {
+    signInRestaurantDraftAdministrator();
+
+    $locality = collect(
+        app(PhilippineLocalityDirectory::class)->all()
+    )->first(fn (array $city) => $city['province'] !== null);
+
+    expect($locality)->not->toBeNull();
+
+    $this->post('/admin/restaurants', [
+        'name' => 'Locality Test Restaurant',
+        'city' => 'Incorrect City',
+        'province' => 'Incorrect Province',
+        'locality_code' => $locality['code'],
+    ])->assertRedirect(route('admin.restaurants.index'));
+
+    $this->assertDatabaseHas('places', [
+        'slug' => 'locality-test-restaurant',
+        'city' => $locality['name'],
+        'province' => $locality['province'],
+        'publication_status' => 'draft',
+    ]);
+});
+
+it('rejects unknown restaurant locality codes', function () {
+    signInRestaurantDraftAdministrator();
+
+    $this->post('/admin/restaurants', [
+        'name' => 'Invalid Locality Restaurant',
+        'city' => 'Somewhere',
+        'locality_code' => '9999999999',
+    ])->assertSessionHasErrors(['locality_code']);
+
+    $this->assertDatabaseCount('places', 0);
+});
+
+it('creates a restaurant using only its locality code', function () {
+    signInRestaurantDraftAdministrator();
+
+    $locality = collect(
+        app(PhilippineLocalityDirectory::class)->all()
+    )->first(
+        fn (array $city) => $city['province'] !== null
+    );
+
+    expect($locality)->not->toBeNull();
+
+    $this->post('/admin/restaurants', [
+        'name' => 'Locality Only Restaurant',
+        'locality_code' => $locality['code'],
+    ])->assertRedirect(route('admin.restaurants.index'));
+
+    $this->assertDatabaseHas('places', [
+        'slug' => 'locality-only-restaurant',
+        'city' => $locality['name'],
+        'province' => $locality['province'],
+        'publication_status' => 'draft',
+        'published_at' => null,
+    ]);
+});
+
+it('provides Philippine province options to the restaurant creation page', function () {
+    signInRestaurantDraftAdministrator();
+
+    $this->get('/admin/restaurants/create')
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('admin/restaurants/create')
+            ->has('provinces')
+            ->where(
+                'provinces',
+                app(PhilippineLocalityDirectory::class)
+                    ->provinces()
+            )
+        );
+});
+
+it('rejects a cover photo index that does not point to an uploaded photo', function () {
+    Storage::fake('local');
+    signInRestaurantDraftAdministrator();
+
+    $this->post('/admin/restaurants', [
+        'name' => 'Cover Index Restaurant',
+        'city' => 'Iligan City',
+        'photos' => [
+            UploadedFile::fake()->image('one.jpg'),
+            UploadedFile::fake()->image('two.jpg'),
+        ],
+        'cover_photo_index' => 4,
+    ])->assertSessionHasErrors('cover_photo_index');
+
+    $this->assertDatabaseCount('places', 0);
+});
+
+it('rejects a restaurant photo larger than 5 MB', function () {
+    signInRestaurantDraftAdministrator();
+
+    $this->post('/admin/restaurants', [
+        'name' => 'Oversized Photo Restaurant',
+        'city' => 'Iligan City',
+        'photos' => [
+            UploadedFile::fake()->image('large.jpg')
+                ->size(5121),
+        ],
+        'cover_photo_index' => 0,
+    ])->assertSessionHasErrors('photos.0');
+});
+
+it('rejects non-image restaurant photo uploads', function () {
+    signInRestaurantDraftAdministrator();
+
+    $this->post('/admin/restaurants', [
+        'name' => 'Invalid Photo Restaurant',
+        'city' => 'Iligan City',
+        'photos' => [
+            UploadedFile::fake()->create(
+                'document.pdf',
+                100,
+                'application/pdf'
+            ),
+        ],
+        'cover_photo_index' => 0,
+    ])->assertSessionHasErrors('photos.0');
+});
+
+it('rejects a missing cover photo index', function () {
+    signInRestaurantDraftAdministrator();
+
+    $this->post('/admin/restaurants', [
+        'name' => 'Missing Cover Restaurant',
+        'city' => 'Iligan City',
+        'photos' => [
+            UploadedFile::fake()->image('restaurant.jpg'),
+        ],
+    ])->assertSessionHasErrors('cover_photo_index');
+});
+
+it('rejects a sparse restaurant photo array', function () {
+    signInRestaurantDraftAdministrator();
+
+    $this->post('/admin/restaurants', [
+        'name' => 'Sparse Photo Restaurant',
+        'city' => 'Iligan City',
+        'photos' => [
+            0 => UploadedFile::fake()->image('first.jpg'),
+            2 => UploadedFile::fake()->image('third.jpg'),
+        ],
+        'cover_photo_index' => 0,
+    ])->assertSessionHasErrors('photos');
+});
+
+it('stores restaurant photos privately with one cover', function () {
+    Storage::fake('local');
+
+    signInRestaurantDraftAdministrator();
+
+    $this->post('/admin/restaurants', [
+        'name' => 'Restaurant With Photos',
+        'city' => 'Iligan City',
+        'photos' => [
+            UploadedFile::fake()->image('front.jpg'),
+            UploadedFile::fake()->image('interior.jpg'),
+        ],
+        'cover_photo_index' => 1,
+    ])->assertRedirect(route('admin.restaurants.index'));
+
+    $place = Place::query()
+        ->where('slug', 'restaurant-with-photos')
+        ->firstOrFail();
+
+    expect($place->publication_status)->toBe('draft')
+        ->and($place->photos()->count())->toBe(2);
+
+    $photos = $place->photos()->get();
+
+    expect($photos->pluck('position')->all())->toBe([1, 2])
+        ->and($photos->pluck('is_cover')->all())->toBe([false, true]);
+
+    foreach ($photos as $photo) {
+        Storage::disk('local')->assertExists($photo->path);
+
+        expect($photo->path)->toStartWith('restaurant-photos/');
+    }
+});
+
+it('rolls back the restaurant and removes earlier photos when a later upload fails', function () {
+    Storage::fake('local');
+
+    signInRestaurantDraftAdministrator();
+
+    $storage = Mockery::mock(
+        RestaurantPhotoStorage::class
+    );
+
+    $storage->shouldReceive('store')
+        ->twice()
+        ->andReturnUsing(
+            function (
+                UploadedFile $photo,
+                int $placeId
+            ) {
+                static $attempt = 0;
+
+                $attempt++;
+
+                if ($attempt === 2) {
+                    throw new RuntimeException(
+                        'Simulated second upload failure.'
+                    );
+                }
+
+                return $photo->store(
+                    "restaurant-photos/{$placeId}",
+                    'local'
+                );
+            }
+        );
+
+    app()->instance(
+        RestaurantPhotoStorage::class,
+        $storage
+    );
+
+    $response = $this->post('/admin/restaurants', [
+        'name' => 'Restaurant With Failed Upload',
+        'city' => 'Iligan City',
+        'photos' => [
+            UploadedFile::fake()->image('first.jpg'),
+            UploadedFile::fake()->image('second.jpg'),
+        ],
+        'cover_photo_index' => 0,
+    ]);
+
+    $response->assertStatus(500);
+
+    $this->assertDatabaseMissing('places', [
+        'slug' => 'restaurant-with-failed-upload',
+    ]);
+
+    $this->assertDatabaseCount('place_photos', 0);
+
+    expect(
+        Storage::disk('local')->allFiles('restaurant-photos')
+    )->toBe([]);
+});
+
+it('removes uploaded files when photo metadata creation fails', function () {
+    Storage::fake('local');
+
+    signInRestaurantDraftAdministrator();
+
+    PlacePhoto::creating(function () {
+        throw new RuntimeException(
+            'Simulated photo metadata failure.'
+        );
+    });
+
+    $response = $this->post('/admin/restaurants', [
+        'name' => 'Restaurant With Metadata Failure',
+        'city' => 'Iligan City',
+        'photos' => [
+            UploadedFile::fake()->image('front.jpg'),
+        ],
+        'cover_photo_index' => 0,
+    ]);
+
+    $response->assertStatus(500);
+
+    $this->assertDatabaseMissing('places', [
+        'slug' => 'restaurant-with-metadata-failure',
+    ]);
+
+    $this->assertDatabaseCount('place_photos', 0);
+
+    expect(
+        Storage::disk('local')->allFiles('restaurant-photos')
+    )->toBe([]);
 });

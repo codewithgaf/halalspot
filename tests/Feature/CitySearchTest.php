@@ -101,3 +101,95 @@ test('location search returns Tubod municipalities in different provinces', func
             'province' => 'Surigao del Norte',
         ]);
 });
+
+test('province filtering limits case insensitive search results to Sorsogon', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->getJson(route('localities.search', [
+            'q' => 'SA',
+            'province' => 'Sorsogon',
+        ]))
+        ->assertOk()
+        ->assertExactJson(['data' => [
+            [
+                'code' => '0506204000',
+                'name' => 'Bulusan',
+                'region' => 'Region V (Bicol Region)',
+                'province' => 'Sorsogon',
+            ],
+            [
+                'code' => '0506215000',
+                'name' => 'Santa Magdalena',
+                'region' => 'Region V (Bicol Region)',
+                'province' => 'Sorsogon',
+            ],
+        ]]);
+});
+
+test('Cebu filtering includes Moalboal when searching mo', function () {
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user)
+        ->getJson(route('localities.search', [
+            'q' => 'mo',
+            'province' => 'Cebu',
+        ]))
+        ->assertOk()
+        ->assertJsonFragment([
+            'code' => '0702233000',
+            'name' => 'Moalboal',
+            'province' => 'Cebu',
+        ]);
+
+    expect(array_unique(array_column($response->json('data'), 'province')))
+        ->toBe(['Cebu']);
+});
+
+test('independent city filtering returns only cities without a province and preserves the limit', function () {
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user)
+        ->getJson(route('localities.search', [
+            'q' => 'City',
+            'province' => '__independent__',
+        ]))
+        ->assertOk()
+        ->assertJsonCount(10, 'data');
+
+    foreach ($response->json('data') as $city) {
+        expect($city['province'])->toBeNull();
+    }
+});
+
+test('an empty province preserves unfiltered profile searches', function () {
+    $user = User::factory()->create();
+
+    $unfiltered = $this->actingAs($user)
+        ->getJson(route('localities.search', ['q' => 'Tubod']))
+        ->assertOk();
+
+    $this->getJson(route('localities.search', [
+        'q' => 'Tubod',
+        'province' => '',
+    ]))
+        ->assertOk()
+        ->assertExactJson($unfiltered->json());
+});
+
+test('locality search rejects invalid province parameters', function (mixed $province) {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->getJson(route('localities.search', [
+            'q' => 'sa',
+            'province' => $province,
+        ]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('province');
+})->with([
+    'unknown province' => 'Not a province',
+    'province must match dataset case' => 'sorsogon',
+    'invalid independent sentinel' => '__INDEPENDENT__',
+    'array parameter' => [['Sorsogon']],
+]);

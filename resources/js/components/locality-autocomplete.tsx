@@ -14,6 +14,10 @@ export type City = {
 type Props = {
     initialCity: City | null;
     error?: string;
+    required?: boolean;
+    label?: string;
+    onSelect?: (city: City | null) => void;
+    provinceFilter?: string;
 };
 
 type CitySearchResponse = {
@@ -34,8 +38,16 @@ function formatLocation(city: City): string {
         .join(', ');
 }
 
-export default function LocalityAutocomplete({ initialCity, error }: Props) {
+export default function LocalityAutocomplete({
+    initialCity,
+    error,
+    required = false,
+    label = 'Current city or municipality (optional)',
+    onSelect,
+    provinceFilter,
+}: Props) {
     const listboxId = useId();
+    const inputId = useId();
     const inputRef = useRef<HTMLInputElement>(null);
 
     const [selectedCity, setSelectedCity] = useState<City | null>(initialCity);
@@ -56,6 +68,12 @@ export default function LocalityAutocomplete({ initialCity, error }: Props) {
     const showDropdown = isOpen && trimmedQuery.length >= 2;
 
     useEffect(() => {
+        setSuggestions([]);
+        setActiveIndex(-1);
+        setLoading(false);
+        setSearchError(false);
+        setHasSearched(false);
+
         if (!isOpen || trimmedQuery.length < 2) {
             return;
         }
@@ -70,6 +88,10 @@ export default function LocalityAutocomplete({ initialCity, error }: Props) {
                 const params = new URLSearchParams({
                     q: trimmedQuery,
                 });
+
+                if (provinceFilter) {
+                    params.set('province', provinceFilter);
+                }
 
                 const response = await fetch(
                     `/settings/localities/search?${params.toString()}`,
@@ -115,9 +137,14 @@ export default function LocalityAutocomplete({ initialCity, error }: Props) {
             clearTimeout(timeout);
             controller.abort();
         };
-    }, [trimmedQuery, isOpen]);
+    }, [trimmedQuery, isOpen, provinceFilter]);
 
     function handleQueryChange(value: string) {
+        if (selectedCity) {
+            setSelectedCity(null);
+            onSelect?.(null);
+        }
+
         setQuery(value);
         setSuggestions([]);
         setActiveIndex(-1);
@@ -129,6 +156,7 @@ export default function LocalityAutocomplete({ initialCity, error }: Props) {
 
     function selectCity(city: City) {
         setSelectedCity(city);
+        onSelect?.(city);
         setQuery(formatCityName(city.name));
         setSuggestions([]);
         setActiveIndex(-1);
@@ -140,6 +168,7 @@ export default function LocalityAutocomplete({ initialCity, error }: Props) {
 
     function clearCity() {
         setSelectedCity(null);
+        onSelect?.(null);
         setQuery('');
         setSuggestions([]);
         setActiveIndex(-1);
@@ -192,8 +221,9 @@ export default function LocalityAutocomplete({ initialCity, error }: Props) {
 
     return (
         <div className="grid gap-2">
-            <Label htmlFor="current-city">
-                Current city or municipality (optional)
+            <Label htmlFor={inputId}>
+                {label}
+                {required && <span aria-hidden="true"> *</span>}
             </Label>
 
             <div
@@ -218,7 +248,8 @@ export default function LocalityAutocomplete({ initialCity, error }: Props) {
 
                     <Input
                         ref={inputRef}
-                        id="current-city"
+                        id={inputId}
+                        required={required}
                         type="text"
                         role="combobox"
                         aria-autocomplete="list"
