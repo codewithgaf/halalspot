@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\PlacePhotoController;
 use App\Http\Controllers\Admin\RestaurantDirectoryController;
 use App\Http\Controllers\Admin\RestaurantDraftController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
@@ -80,12 +81,22 @@ Route::middleware([
         Route::get('/', [AdminDashboardController::class, 'index'])
             ->name('dashboard');
 
+        // Shared private place photo retrieval.
+        Route::get('/places/{place}/photos/{photo}', [PlacePhotoController::class, 'show'])
+            ->whereNumber('place')
+            ->whereNumber('photo')
+            ->name('places.photos.show');
+
         // Restaurant draft management.
         Route::prefix('restaurants')->name('restaurants.')->group(function (): void {
 
             // GET /admin/restaurants
             Route::get('/', [RestaurantDirectoryController::class, 'index'])
                 ->name('index');
+
+            // GET /admin/restaurants/create
+            Route::get('/create', [RestaurantDraftController::class, 'create'])
+                ->name('create');
 
             // POST /admin/restaurants
             Route::post('/', [RestaurantDraftController::class, 'store'])

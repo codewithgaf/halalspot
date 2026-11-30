@@ -1,5 +1,6 @@
 import { MapPin, Store } from 'lucide-react';
 import type { DirectoryRestaurant, RestaurantPublicationStatus } from './types';
+import { RestaurantPhotoThumbnail } from './restaurant-photo-thumbnail';
 
 type Props = {
     restaurants: DirectoryRestaurant[];
@@ -42,26 +43,34 @@ export function RestaurantList({ restaurants }: Props) {
                         key={restaurant.id}
                         className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-white/10 dark:bg-[#17241f]"
                     >
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <div className="min-w-0">
-                                <h2 className="wrap-break-words text-base font-bold text-slate-900 dark:text-white">
-                                    {restaurant.name}
-                                </h2>
+                        <div className="flex items-start gap-4 sm:items-center">
+                            <RestaurantPhotoThumbnail
+                                src={restaurant.cover_photo_url}
+                                restaurantName={restaurant.name}
+                            />
 
-                                <p className="mt-2 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-                                    <MapPin
-                                        className="size-4 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                    {restaurant.city || 'City not specified'}
-                                </p>
+                            <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="min-w-0">
+                                    <h2 className="wrap-break-words text-base font-bold text-slate-900 dark:text-white">
+                                        {restaurant.name}
+                                    </h2>
+
+                                    <p className="mt-2 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                                        <MapPin
+                                            className="size-4 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        {restaurant.city ||
+                                            'City not specified'}
+                                    </p>
+                                </div>
+
+                                <span
+                                    className={`inline-flex w-fit items-center rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${statusStyles[restaurant.publication_status]}`}
+                                >
+                                    {restaurant.publication_status}
+                                </span>
                             </div>
-
-                            <span
-                                className={`inline-flex w-fit items-center rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${statusStyles[restaurant.publication_status]}`}
-                            >
-                                {restaurant.publication_status}
-                            </span>
                         </div>
                     </li>
                 ))}

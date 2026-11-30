@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'name',
@@ -62,5 +63,16 @@ class Place extends Model
             'place_id',
             'user_id'
         )->withTimestamps();
+    }
+
+    /**
+     * Place Photo
+     *
+     * @return HasMany<PlacePhoto, $this>
+     */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(PlacePhoto::class)
+            ->orderBy('position');
     }
 }

@@ -42,11 +42,13 @@ final class PhilippineLocalityDirectory
     /**
      * @return list<Locality>
      */
-    public function search(string $query, int $limit = 10): array
+    public function search(string $query, int $limit = 10, ?string $province = null): array
     {
         $matches = array_filter(
             $this->all(),
-            fn (array $city): bool => mb_stripos($city['name'], $query) !== false
+            fn (array $city): bool => ($province === null
+                || $city['province'] === ($province === '__independent__' ? null : $province))
+                && mb_stripos($city['name'], $query) !== false
         );
 
         return array_slice(array_values($matches), 0, $limit);
@@ -64,5 +66,23 @@ final class PhilippineLocalityDirectory
         }
 
         return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function provinces(): array
+    {
+        $provinces = array_filter(
+            array_column($this->all(), 'province'),
+            fn (?string $province): bool => $province !== null
+                && $province !== ''
+        );
+
+        $provinces = array_values(array_unique($provinces));
+
+        sort($provinces, SORT_STRING);
+
+        return $provinces;
     }
 }
