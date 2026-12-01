@@ -98,6 +98,11 @@ Route::middleware([
             Route::get('/create', [RestaurantDraftController::class, 'create'])
                 ->name('create');
 
+            // GET /admin/restaurants/{place}/edit
+            Route::get('/{place}/edit', [RestaurantDraftController::class, 'edit'])
+                ->whereNumber('place')
+                ->name('edit');
+
             // POST /admin/restaurants
             Route::post('/', [RestaurantDraftController::class, 'store'])
                 ->name('store');
