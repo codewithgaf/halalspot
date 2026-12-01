@@ -34,7 +34,7 @@ class UpdateRestaurantDraftRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'city' => ['required', 'string', 'max:150'],
+            'city' => ['sometimes', 'required', 'string', 'max:150'],
 
             'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'address' => ['sometimes', 'nullable', 'string', 'max:1000'],

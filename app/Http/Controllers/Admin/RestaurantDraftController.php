@@ -162,7 +162,10 @@ class RestaurantDraftController extends Controller
             );
 
             $draft->name = $validated['name'];
-            $draft->city = $validated['city'];
+
+            if (array_key_exists('city', $validated)) {
+                $draft->city = $validated['city'];
+            }
 
             // Update optional fields only when submitted.
             foreach (['description', 'address', 'province'] as $field) {
@@ -184,7 +187,45 @@ class RestaurantDraftController extends Controller
             $draft->save();
         });
 
-        return redirect()->route('admin.dashboard');
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Restaurant draft updated successfully.',
+        ]);
+
+        return redirect()->route('admin.restaurants.index');
+    }
+
+    public function edit(Request $request, Place $place): Response
+    {
+        // Only restaurant records may use this editor.
+        abort_unless(
+            $place->place_type === Place::TYPE_RESTAURANT,
+            404
+        );
+
+        // Enforce Laravel Policy authorization.
+        abort_unless(
+            $request->user()?->can('update', $place) ?? false,
+            403
+        );
+
+        // Published and archived restaurants cannot use the draft editor.
+        abort_unless(
+            $place->publication_status === 'draft',
+            409,
+            'Only restaurant drafts can be edited.'
+        );
+
+        return Inertia::render('admin/restaurants/edit', [
+            'restaurant' => [
+                'id' => $place->id,
+                'name' => $place->name,
+                'city' => $place->city,
+                'province' => $place->province,
+                'description' => $place->description,
+                'address' => $place->address,
+            ],
+        ]);
     }
 
     /**

@@ -253,3 +253,204 @@ test('a response from the previous province cannot restore stale suggestions', a
         moalboal.code,
     );
 });
+
+test('submits restaurant details and selected cover photo', async ({
+    page,
+}) => {
+    await page.route('**/settings/localities/search?*', respondToSearch);
+
+    const submissions = await mockCreatePage(page);
+
+    // Enter restaurant information.
+    await page.getByLabel('Restaurant name').fill('Al Barakah Restaurant');
+
+    await page.getByLabel('Description').fill('Family-friendly restaurant.');
+
+    await page.getByLabel('Street address').fill('123 Sample Street');
+
+    // Select a valid locality.
+    await page
+        .getByRole('combobox', {
+            name: 'Province or independent city group',
+            exact: true,
+        })
+        .selectOption('Sorsogon');
+
+    const city = page.getByRole('combobox', {
+        name: 'Restaurant city or municipality',
+    });
+
+    await city.fill('Santa Magdalena');
+
+    await expect(
+        page.getByRole('option', { name: /Santa Magdalena/ }),
+    ).toBeVisible();
+
+    await city.press('ArrowDown');
+    await city.press('Enter');
+
+    // Use a tiny PNG fixture.
+    const imageBuffer = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ' +
+            'AAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==',
+        'base64',
+    );
+
+    await page.locator('#restaurant-photos').setInputFiles([
+        {
+            name: 'front.png',
+            mimeType: 'image/png',
+            buffer: imageBuffer,
+        },
+        {
+            name: 'interior.png',
+            mimeType: 'image/png',
+            buffer: imageBuffer,
+        },
+    ]);
+
+    await expect(page.getByText('2 of 5 photos selected')).toBeVisible();
+
+    // Choose the second photo as cover.
+    await page.getByRole('radio', { name: 'Cover photo' }).nth(1).check();
+
+    await page.getByRole('button', { name: 'Save private draft' }).click();
+
+    await expect.poll(() => submissions.length).toBe(1);
+
+    const data = submissions[0];
+
+    expect(data.name).toBe('Al Barakah Restaurant');
+    expect(data.description).toBe('Family-friendly restaurant.');
+    expect(data.address).toBe('123 Sample Street');
+    expect(data.locality_code).toBe(santaMagdalena.code);
+
+    // Array indexes use multipart form-data notation.
+    expect(data['photos[0]']).toHaveProperty('name', 'front.png');
+    expect(data['photos[1]']).toHaveProperty('name', 'interior.png');
+    expect(data.cover_photo_index).toBe('1');
+});
+
+test('reassigns cover photo when the selected cover is removed', async ({
+    page,
+}) => {
+    await page.route('**/settings/localities/search?*', respondToSearch);
+
+    const submissions = await mockCreatePage(page);
+
+    await page.getByLabel('Restaurant name').fill('Photo Removal Restaurant');
+
+    const city = page.getByRole('combobox', {
+        name: 'Restaurant city or municipality',
+    });
+
+    await city.fill('Santa Magdalena');
+
+    await expect(
+        page.getByRole('option', { name: /Santa Magdalena/ }),
+    ).toBeVisible();
+
+    await city.press('ArrowDown');
+    await city.press('Enter');
+
+    const imageBuffer = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ' +
+            'AAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==',
+        'base64',
+    );
+
+    await page.locator('#restaurant-photos').setInputFiles(
+        ['first.png', 'second.png', 'third.png'].map((name) => ({
+            name,
+            mimeType: 'image/png',
+            buffer: imageBuffer,
+        })),
+    );
+
+    await expect(page.getByText('3 of 5 photos selected')).toBeVisible();
+
+    // Select the second photo as the cover.
+    const coverRadios = page.getByRole('radio', {
+        name: 'Cover photo',
+    });
+
+    await coverRadios.nth(1).check();
+    await expect(coverRadios.nth(1)).toBeChecked();
+
+    // Remove the selected cover.
+    await page.getByRole('button', { name: 'Remove second.png' }).click();
+
+    await expect(page.getByText('2 of 5 photos selected')).toBeVisible();
+
+    // The first remaining photo becomes the cover.
+    await expect(coverRadios.first()).toBeChecked();
+
+    await page.getByRole('button', { name: 'Save private draft' }).click();
+
+    await expect.poll(() => submissions.length).toBe(1);
+
+    const data = submissions[0];
+
+    expect(data['photos[0]']).toHaveProperty('name', 'first.png');
+    expect(data['photos[1]']).toHaveProperty('name', 'third.png');
+
+    expect(data['photos[2]']).toBeUndefined();
+    expect(data.cover_photo_index).toBe('0');
+});
+
+test('enforces the five-photo limit without losing selected photos', async ({
+    page,
+}) => {
+    await page.route('**/settings/localities/search?*', respondToSearch);
+
+    await mockCreatePage(page);
+
+    const imageBuffer = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ' +
+            'AAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==',
+        'base64',
+    );
+
+    const photo = (name: string) => ({
+        name,
+        mimeType: 'image/png',
+        buffer: imageBuffer,
+    });
+
+    const photoInput = page.locator('#restaurant-photos');
+
+    // Select four valid photos.
+    await photoInput.setInputFiles([
+        photo('first.png'),
+        photo('second.png'),
+        photo('third.png'),
+        photo('fourth.png'),
+    ]);
+
+    await expect(page.getByText('4 of 5 photos selected')).toBeVisible();
+
+    // Adding two more would exceed the limit.
+    await photoInput.setInputFiles([photo('fifth.png'), photo('sixth.png')]);
+
+    await expect(
+        page.getByRole('alert').filter({
+            hasText: 'You can select up to 5 photos.',
+        }),
+    ).toBeVisible();
+
+    // The original four photos must remain selected.
+    await expect(page.getByText('4 of 5 photos selected')).toBeVisible();
+
+    await expect(
+        page.getByRole('button', { name: 'Remove first.png' }),
+    ).toBeVisible();
+
+    // Adding only one more photo should succeed.
+    await photoInput.setInputFiles([photo('fifth.png')]);
+
+    await expect(page.getByText('5 of 5 photos selected')).toBeVisible();
+
+    await expect(page.getByText('You can select up to 5 photos.')).toHaveCount(
+        0,
+    );
+});

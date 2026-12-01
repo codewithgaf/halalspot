@@ -1,6 +1,7 @@
 import { MapPin, Store } from 'lucide-react';
 import type { DirectoryRestaurant, RestaurantPublicationStatus } from './types';
 import { RestaurantPhotoThumbnail } from './restaurant-photo-thumbnail';
+import { Link } from '@inertiajs/react';
 
 type Props = {
     restaurants: DirectoryRestaurant[];
@@ -65,11 +66,24 @@ export function RestaurantList({ restaurants }: Props) {
                                     </p>
                                 </div>
 
-                                <span
-                                    className={`inline-flex w-fit items-center rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${statusStyles[restaurant.publication_status]}`}
-                                >
-                                    {restaurant.publication_status}
-                                </span>
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <span
+                                        className={`inline-flex w-fit items-center rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${statusStyles[restaurant.publication_status]}`}
+                                    >
+                                        {restaurant.publication_status}
+                                    </span>
+
+                                    {restaurant.publication_status ===
+                                        'draft' && (
+                                        <Link
+                                            href={`/admin/restaurants/${restaurant.id}/edit`}
+                                            aria-label={`Edit ${restaurant.name}`}
+                                            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-600 px-4 py-2 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:text-emerald-400 dark:hover:bg-emerald-500/10"
+                                        >
+                                            Edit draft
+                                        </Link>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     </li>
