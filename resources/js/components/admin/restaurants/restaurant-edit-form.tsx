@@ -1,6 +1,15 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { LockKeyhole, MapPin, Save, Store } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { RestaurantPhotoUpload } from './restaurant-photo-upload';
+import { RestaurantPhotoRemove } from './restaurant-photo-remove';
+
+export type RestaurantPhoto = {
+    id: number;
+    url: string;
+    position: number;
+    is_cover: boolean;
+};
 
 export type EditableRestaurant = {
     id: number;
@@ -9,6 +18,7 @@ export type EditableRestaurant = {
     province: string | null;
     description: string | null;
     address: string | null;
+    photos: RestaurantPhoto[];
 };
 
 type Props = {
@@ -30,6 +40,24 @@ export function RestaurantEditForm({ restaurant }: Props) {
         description: restaurant.description ?? '',
         address: restaurant.address ?? '',
     });
+
+    const [coverUpdatingId, setCoverUpdatingId] = useState<number | null>(null);
+
+    function setCover(photoId: number) {
+        if (coverUpdatingId !== null || form.processing) return;
+
+        setCoverUpdatingId(photoId);
+
+        router.patch(
+            `/admin/restaurants/${restaurant.id}/photos/${photoId}/cover`,
+            {},
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onFinish: () => setCoverUpdatingId(null),
+            },
+        );
+    }
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -175,6 +203,90 @@ export function RestaurantEditForm({ restaurant }: Props) {
                 </div>
             </section>
 
+            {/* Photos */}
+            <section
+                aria-labelledby="existing-restaurant-photos-heading"
+                className="space-y-4 border-t border-slate-200 pt-6 dark:border-white/10"
+            >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2
+                            id="existing-restaurant-photos-heading"
+                            className="text-lg font-bold"
+                        >
+                            Existing restaurant photos
+                        </h2>
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                            Photos already saved for this restaurant.
+                        </p>
+                    </div>
+
+                    <span className="text-sm text-slate-500 dark:text-slate-400">
+                        {restaurant.photos.length} of 5 photos
+                    </span>
+                </div>
+
+                {restaurant.photos.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-white/15 dark:text-slate-400">
+                        No photos uploaded yet.
+                    </p>
+                ) : (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                        {restaurant.photos.map((photo) => (
+                            <figure
+                                key={photo.id}
+                                className="overflow-hidden rounded-xl border border-slate-200 dark:border-white/15"
+                            >
+                                <img
+                                    src={photo.url}
+                                    alt={`Restaurant photo ${photo.position}`}
+                                    loading="lazy"
+                                    className="aspect-square w-full object-cover"
+                                />
+
+                                <figcaption className="p-3 text-xs font-semibold">
+                                    {photo.is_cover
+                                        ? 'Cover photo'
+                                        : `Photo ${photo.position}`}
+                                </figcaption>
+                                {!photo.is_cover && (
+                                    <div className="px-3 pb-3">
+                                        <button
+                                            type="button"
+                                            aria-label={`Set photo ${photo.position} as cover`}
+                                            disabled={
+                                                coverUpdatingId !== null ||
+                                                form.processing
+                                            }
+                                            onClick={() => setCover(photo.id)}
+                                            className="min-h-11 w-full rounded-lg border border-emerald-600 px-3 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
+                                        >
+                                            {coverUpdatingId === photo.id
+                                                ? 'Updating cover...'
+                                                : 'Set as cover'}
+                                        </button>
+                                    </div>
+                                )}
+                                {/* Remove must be outside the cover button. */}
+                                <div className="px-3 pb-3">
+                                    <RestaurantPhotoRemove
+                                        restaurantId={restaurant.id}
+                                        photoId={photo.id}
+                                        position={photo.position}
+                                    />
+                                </div>
+                            </figure>
+                        ))}
+                    </div>
+                )}
+                <RestaurantPhotoUpload
+                    restaurantId={restaurant.id}
+                    existingPhotoCount={restaurant.photos.length}
+                    disabled={form.processing}
+                />
+            </section>
+
+            {/* Location */}
             <section className="space-y-4 border-t border-slate-200 pt-6 dark:border-white/10">
                 <div className="flex items-center gap-3">
                     <MapPin

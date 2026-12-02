@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\PlacePhotoController;
 use App\Http\Controllers\Admin\RestaurantDirectoryController;
 use App\Http\Controllers\Admin\RestaurantDraftController;
+use App\Http\Controllers\Admin\RestaurantPhotoController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PublicPlaceController;
@@ -103,6 +104,17 @@ Route::middleware([
                 ->whereNumber('place')
                 ->name('edit');
 
+            // PATCH /admin/restaurants/{place}/photos/{photo}/cover
+            Route::patch('/{place}/photos/{photo}/cover', [RestaurantPhotoController::class, 'setCover'])
+                ->whereNumber('place')
+                ->whereNumber('photo')
+                ->name('photos.cover');
+
+            // POST /admin/restaurants/{place}/photos
+            Route::post('/{place}/photos', [RestaurantPhotoController::class, 'store'])
+                ->whereNumber('place')
+                ->name('photos.store');
+
             // POST /admin/restaurants
             Route::post('/', [RestaurantDraftController::class, 'store'])
                 ->name('store');
@@ -111,6 +123,11 @@ Route::middleware([
             Route::patch('/{place}', [RestaurantDraftController::class, 'update'])
                 ->whereNumber('place')
                 ->name('update');
+
+            Route::delete('/{place}/photos/{photo}', [RestaurantPhotoController::class, 'destroy'])
+                ->whereNumber('place')
+                ->whereNumber('photo')
+                ->name('photos.destroy');
         });
 
         // Account management.

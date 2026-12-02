@@ -224,6 +224,19 @@ class RestaurantDraftController extends Controller
                 'province' => $place->province,
                 'description' => $place->description,
                 'address' => $place->address,
+                'photos' => $place->photos()
+                    ->orderBy('position')
+                    ->get()
+                    ->map(fn ($photo) => [
+                        'id' => $photo->id,
+                        'url' => route('admin.places.photos.show', [
+                            $place,
+                            $photo,
+                        ]),
+                        'position' => $photo->position,
+                        'is_cover' => $photo->is_cover,
+                    ])
+                    ->all(),
             ],
         ]);
     }
