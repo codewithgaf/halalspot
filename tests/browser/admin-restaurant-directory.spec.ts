@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
+import type { PaginatedRestaurants } from '../../resources/js/components/admin/restaurants/types';
 
 test.use({
     permissions: ['local-network-access'],
@@ -58,6 +59,9 @@ const stats = {
 
 type DirectoryMockOptions = {
     records?: Restaurant[];
+    initialUrl?: string;
+    pagination?: Partial<Omit<PaginatedRestaurants, 'data'>>;
+    paginationUrl?: (targetPage: number, url: URL) => string;
     beforeResponse?: (url: URL) => Promise<void>;
     shouldFail?: (url: URL) => boolean;
 };
@@ -105,6 +109,10 @@ async function mockDirectory(page: Page, options: DirectoryMockOptions = {}) {
         const data = matching.slice(offset, offset + perPage);
 
         function paginationUrl(targetPage: number) {
+            if (options.paginationUrl) {
+                return options.paginationUrl(targetPage, url);
+            }
+
             const params = new URLSearchParams();
 
             if (search) {
@@ -137,6 +145,7 @@ async function mockDirectory(page: Page, options: DirectoryMockOptions = {}) {
                         currentPage < lastPage
                             ? paginationUrl(currentPage + 1)
                             : null,
+                    ...options.pagination,
                 },
                 filters: {
                     search,
@@ -211,7 +220,7 @@ async function mockDirectory(page: Page, options: DirectoryMockOptions = {}) {
         });
     });
 
-    await page.goto(directoryUrl);
+    await page.goto(options.initialUrl ?? directoryUrl);
 
     await expect(
         page.getByRole('heading', {
@@ -1111,10 +1120,11 @@ test('pagination is unavailable while restaurant filters are updating', async ({
         await expect(next).toHaveCount(0);
 
         await expect(
-            pagination.getByText('Next', {
+            pagination.getByRole('button', {
                 exact: true,
+                name: 'Next',
             }),
-        ).toHaveAttribute('aria-disabled', 'true');
+        ).toBeDisabled();
 
         // Filtering remains interactive.
         await expect(search).toBeEnabled();
@@ -1534,6 +1544,21 @@ for (const appearance of ['light', 'dark'] as const) {
                 await expect(page.getByLabel('Restaurant name')).toHaveValue(
                     visualRestaurants[0].name,
                 );
+                await expect(
+                    page
+                        .getByRole('navigation', {
+                            name: desktop
+                                ? 'Admin navigation'
+                                : 'Admin mobile navigation',
+                            exact: true,
+                        })
+                        .getByRole('link', {
+                            name: desktop
+                                ? 'Restaurant directory'
+                                : 'Restaurants',
+                            exact: true,
+                        }),
+                ).toHaveAttribute('aria-current', 'page');
             });
         }
 
@@ -2122,3 +2147,680 @@ for (const appearance of ['light', 'dark'] as const) {
         });
     }
 }
+
+const paginationRecords: Restaurant[] = Array.from(
+    { length: 83 },
+    (_, index) => ({
+        id: 1000 + index,
+        name: `Café & Kitchen + ${index + 1}`,
+        city: 'Iligan City',
+        publication_status: 'draft',
+        cover_photo_url: null,
+    }),
+);
+
+const paginationName = 'Restaurant directory pagination';
+
+for (const appearance of ['light', 'dark'] as const) {
+    test.describe(`UX-003 pagination in ${appearance} mode`, () => {
+        test.beforeEach(async ({ page }) => {
+            await page.addInitScript(
+                (mode) => localStorage.setItem('appearance', mode),
+                appearance,
+            );
+        });
+
+        for (const width of [
+            320, 390, 767, 768, 1023, 1024, 1279, 1280, 1440,
+        ]) {
+            test(`result ranges and responsive controls at ${width}px`, async ({
+                page,
+            }, testInfo) => {
+                await page.setViewportSize({ width, height: 1000 });
+                await mockDirectory(page, { records: paginationRecords });
+                await expect(
+                    page.getByText('Showing 1–15 of 83 restaurants', {
+                        exact: true,
+                    }),
+                ).toBeVisible();
+                const nav = page.getByRole('navigation', {
+                    name: paginationName,
+                    exact: true,
+                });
+                await expect(nav).toHaveCount(1);
+                await expect(
+                    nav.getByRole('button', { name: 'Previous', exact: true }),
+                ).toBeDisabled();
+                const next = nav.getByRole('link', {
+                    name: 'Next',
+                    exact: true,
+                });
+                await expect(next).toHaveCount(1);
+                expect((await next.innerText()).trim()).toBe('');
+                await expect(
+                    nav.getByRole('link', { name: 'Previous', exact: true }),
+                ).toHaveCount(0);
+
+                if (width < 768) {
+                    await expect(
+                        nav.getByText('Page 1 of 6', { exact: true }),
+                    ).toBeVisible();
+                    await expect(
+                        nav.getByRole('link', { name: /^Page \d+$/ }),
+                    ).toHaveCount(0);
+                    await expect(
+                        nav.getByRole('button', { name: /^Page \d+$/ }),
+                    ).toHaveCount(0);
+                } else {
+                    await expect(
+                        nav.getByRole('button', {
+                            name: 'Page 1',
+                            exact: true,
+                        }),
+                    ).toHaveAttribute('aria-current', 'page');
+                    await expect(
+                        nav.getByRole('button', {
+                            name: 'Page 1',
+                            exact: true,
+                        }),
+                    ).toBeDisabled();
+                    await expect(
+                        nav.getByRole('link', { name: 'Page 2', exact: true }),
+                    ).toBeVisible();
+                    await expect(
+                        nav.getByRole('link', { name: 'Page 6', exact: true }),
+                    ).toBeVisible();
+                    await expect(
+                        nav.getByText('…', { exact: true }),
+                    ).toBeVisible();
+                    await expect(
+                        nav.getByText('Page 1 of 6', { exact: true }),
+                    ).toBeHidden();
+                }
+                const targets = await nav.getByRole('link').all();
+                for (const target of targets) {
+                    const box = await target.boundingBox();
+                    expect(box!.width).toBeGreaterThanOrEqual(44);
+                    expect(box!.height).toBeGreaterThanOrEqual(44);
+                }
+                await expect(
+                    page.getByRole('navigation', {
+                        name: 'Admin navigation',
+                        exact: true,
+                    }),
+                ).toHaveCount(width >= 1024 ? 1 : 0);
+                await expect(
+                    page.getByRole('navigation', {
+                        name: 'Admin mobile navigation',
+                        exact: true,
+                    }),
+                ).toHaveCount(width < 1024 ? 1 : 0);
+                await next.focus();
+                await expect(next).toHaveCSS('outline-style', 'solid');
+                expect(
+                    await next.evaluate((element) =>
+                        parseFloat(getComputedStyle(element).outlineWidth),
+                    ),
+                ).toBeGreaterThanOrEqual(2);
+                expect(
+                    await page.evaluate(
+                        () =>
+                            document.documentElement.scrollWidth <=
+                            window.innerWidth,
+                    ),
+                ).toBe(true);
+                await expect(page.locator('html')).toHaveClass(
+                    appearance === 'dark' ? /dark/ : /^(?!.*\bdark\b)/,
+                );
+                await page
+                    .getByText('Showing 1–15 of 83 restaurants', {
+                        exact: true,
+                    })
+                    .locator('..')
+                    .screenshot({
+                        path: testInfo.outputPath('pagination.png'),
+                    });
+            });
+        }
+
+        test('zero results hide the footer and single-page results retain only the range', async ({
+            page,
+        }) => {
+            await mockDirectory(page, { records: [paginationRecords[0]] });
+            await expect(
+                page.getByText('Showing 1–1 of 1 restaurants', { exact: true }),
+            ).toBeVisible();
+            await expect(
+                page.getByRole('navigation', { name: paginationName }),
+            ).toHaveCount(0);
+            await page
+                .getByLabel('Publication status')
+                .selectOption('published');
+            await expect(
+                page.getByRole('heading', {
+                    name: 'No restaurants found',
+                    exact: true,
+                }),
+            ).toBeVisible();
+            await expect(
+                page.getByText(/^Showing .* restaurants$/),
+            ).toHaveCount(0);
+            await expect(
+                page.getByRole('navigation', { name: paginationName }),
+            ).toHaveCount(0);
+        });
+
+        test('numbered links preserve encoded filters, extra parameters and partial final ranges', async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width: 1024, height: 1000 });
+            const initialUrl = `${directoryUrl}?search=Caf%C3%A9%20%26%20Kitchen%20%2B&status=draft&sort=name%2Basc&tag=a%26b%3Dc`;
+            const mock = await mockDirectory(page, {
+                records: paginationRecords,
+                initialUrl,
+                paginationUrl: (targetPage, url) => {
+                    const target = new URL(url);
+                    target.searchParams.set('page', String(targetPage));
+                    return target.href;
+                },
+            });
+            const nav = page.getByRole('navigation', { name: paginationName });
+            const lastPage = nav.getByRole('link', {
+                name: 'Page 6',
+                exact: true,
+            });
+            await expect(lastPage).toBeVisible();
+            const target = new URL(
+                (await lastPage.getAttribute('href'))!,
+                page.url(),
+            );
+            expect(target.searchParams.get('page')).toBe('6');
+            expect(target.searchParams.get('search')).toBe('Café & Kitchen +');
+            expect(target.searchParams.get('status')).toBe('draft');
+            expect(target.searchParams.get('sort')).toBe('name+asc');
+            expect(target.searchParams.get('tag')).toBe('a&b=c');
+            await lastPage.focus();
+            await page.keyboard.press('Enter');
+            await expect(
+                page.getByText('Showing 76–83 of 83 restaurants', {
+                    exact: true,
+                }),
+            ).toBeVisible();
+            await expect(
+                nav.getByRole('button', { name: 'Next', exact: true }),
+            ).toBeDisabled();
+            await expect(
+                nav.getByRole('button', { name: 'Page 6', exact: true }),
+            ).toHaveAttribute('aria-current', 'page');
+            await expect(
+                page.getByRole('searchbox', { name: 'Search name or city' }),
+            ).toHaveValue('Café & Kitchen +');
+            await expect(page.getByLabel('Publication status')).toHaveValue(
+                'draft',
+            );
+            expect(mock.requests).toHaveLength(1);
+            expect(mock.requests[0].searchParams.get('sort')).toBe('name+asc');
+            const previous = nav.getByRole('link', {
+                name: 'Previous',
+                exact: true,
+            });
+            await expect(previous).toHaveAttribute(
+                'href',
+                mock.requests[0].href.replace('page=6', 'page=5'),
+            );
+
+            await page.clock.install();
+            const finalUrl = page.url();
+            for (const width of [767, 768, 1023, 1024, 320, 1440]) {
+                await page.setViewportSize({ width, height: 1000 });
+                await page.clock.runFor(700);
+                await expect(page).toHaveURL(finalUrl);
+                await expect(
+                    page.getByText('Showing 76–83 of 83 restaurants', {
+                        exact: true,
+                    }),
+                ).toBeVisible();
+                expect(mock.requests).toHaveLength(1);
+            }
+            await nav
+                .getByRole('button', { name: 'Page 6', exact: true })
+                .click({ force: true });
+            await page.clock.runFor(700);
+            expect(mock.requests).toHaveLength(1);
+        });
+
+        test('all numbered navigation is unavailable during debounce, requests and network errors', async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width: 1280, height: 1000 });
+            await page.clock.install({ time: new Date('2026-12-03T08:00:00') });
+            let releaseResponse: () => void = () => {};
+            const delayed = new Promise<void>((resolve) => {
+                releaseResponse = resolve;
+            });
+            let shouldFail = true;
+            const mock = await mockDirectory(page, {
+                records: paginationRecords,
+                beforeResponse: async (url) => {
+                    if (url.searchParams.get('search')) await delayed;
+                },
+                shouldFail: (url) =>
+                    shouldFail && !!url.searchParams.get('search'),
+            });
+            await page.clock.pauseAt(new Date('2026-12-03T09:00:00'));
+            const nav = page.getByRole('navigation', { name: paginationName });
+            const search = page.getByRole('searchbox', {
+                name: 'Search name or city',
+            });
+            const feedback = page
+                .getByRole('search', { name: 'Filter restaurant directory' })
+                .getByRole('status');
+            await expect(
+                nav.getByRole('link', { name: 'Page 2', exact: true }),
+            ).toBeVisible();
+            try {
+                await search.fill('Café');
+                await expect(feedback).toHaveText('Waiting to search...');
+                await expect(nav.getByRole('link')).toHaveCount(0);
+                await expect(
+                    nav.getByRole('button', { name: 'Page 2', exact: true }),
+                ).toBeDisabled();
+                await page.clock.runFor(350);
+                await expect.poll(() => mock.requests.length).toBe(1);
+                await expect(feedback).toHaveText('Searching...');
+                await expect(nav.getByRole('link')).toHaveCount(0);
+                releaseResponse();
+                await expect(feedback).toHaveText('Previous results');
+                await expect(nav.getByRole('link')).toHaveCount(0);
+                await expect(
+                    nav.getByRole('button', { name: 'Next', exact: true }),
+                ).toBeDisabled();
+                await expect(
+                    page.getByText('Showing 1–15 of 83 restaurants', {
+                        exact: true,
+                    }),
+                ).toBeVisible();
+                shouldFail = false;
+                await page
+                    .getByRole('button', { name: 'Retry search', exact: true })
+                    .click();
+                await expect.poll(() => mock.requests.length).toBe(2);
+                await expect(feedback).toHaveText('83 results');
+                await expect(
+                    nav.getByRole('link', { name: 'Page 2', exact: true }),
+                ).toBeVisible();
+            } finally {
+                releaseResponse();
+                await page.clock.resume();
+            }
+        });
+    });
+}
+
+for (const [current, last, expected] of [
+    [1, 2, [1, 2]],
+    [3, 5, [1, 2, 3, 4, 5]],
+    [1, 6, [1, 2, 6]],
+    [3, 6, [1, 2, 3, 4, 6]],
+    [50, 100, [1, 49, 50, 51, 100]],
+    [100, 100, [1, 99, 100]],
+    [500000, 1000000, [1, 499999, 500000, 500001, 1000000]],
+] as const) {
+    test(`UX-003 bounded page numbers at ${current} of ${last}`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 768, height: 1000 });
+        await mockDirectory(page, {
+            pagination: {
+                current_page: current,
+                last_page: last,
+                total: last * 15,
+                from: (current - 1) * 15 + 1,
+                to: current * 15,
+                prev_page_url:
+                    current > 1
+                        ? `${directoryUrl}?status=draft&page=${current - 1}`
+                        : null,
+                next_page_url:
+                    current < last
+                        ? `${directoryUrl}?status=draft&page=${current + 1}`
+                        : null,
+            },
+        });
+        const nav = page.getByRole('navigation', { name: paginationName });
+        const numbers = nav
+            .getByRole('link', { name: /^Page \d+$/ })
+            .or(nav.getByRole('button', { name: /^Page \d+$/ }));
+        await expect(numbers).toHaveCount(expected.length);
+        expect(
+            await numbers.evaluateAll((items) =>
+                items.map((item) =>
+                    Number(
+                        item.getAttribute('aria-label')!.replace('Page ', ''),
+                    ),
+                ),
+            ),
+        ).toEqual(expected);
+        await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+        await expect(
+            nav.getByRole('button', { name: `Page ${current}`, exact: true }),
+        ).toHaveAttribute('aria-current', 'page');
+        const gaps = expected
+            .slice(1)
+            .filter((value, index) => value - expected[index] > 1).length;
+        await expect(nav.getByText('…', { exact: true })).toHaveCount(gaps);
+        for (const gap of await nav.getByText('…', { exact: true }).all()) {
+            expect(
+                await gap.evaluate(
+                    (element) =>
+                        element.closest('a, button, [tabindex]') !== null,
+                ),
+            ).toBe(false);
+        }
+        expect(
+            await page.evaluate(
+                () => document.documentElement.scrollWidth <= window.innerWidth,
+            ),
+        ).toBe(true);
+    });
+}
+
+for (const template of [
+    null,
+    '',
+    'http://[',
+    'https://outside.example/admin/restaurants?page=2',
+    '//outside.example/admin/restaurants?page=2',
+    'javascript:alert(1)',
+]) {
+    test(`UX-003 rejects unavailable or unsafe numbered URL template ${String(template)}`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 1280, height: 1000 });
+        await mockDirectory(page, {
+            pagination: {
+                current_page: 1,
+                last_page: 6,
+                total: 83,
+                prev_page_url: null,
+                next_page_url: template,
+            },
+        });
+        const nav = page.getByRole('navigation', { name: paginationName });
+        await expect(
+            nav.getByRole('button', { name: 'Page 2', exact: true }),
+        ).toBeDisabled();
+        await expect(nav.getByRole('link', { name: /^Page \d+$/ })).toHaveCount(
+            0,
+        );
+        await expect(nav.getByRole('link')).toHaveCount(0);
+        await expect(
+            page.getByText('Showing 1–15 of 83 restaurants', { exact: true }),
+        ).toBeVisible();
+    });
+}
+
+for (const prefix of ['/admin/restaurants', 'restaurants', '']) {
+    test(`UX-003 relative numbered URLs modify only the page parameter using ${prefix || 'query-only'} templates`, async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 1280, height: 1000 });
+        await mockDirectory(page, {
+            pagination: {
+                current_page: 6,
+                last_page: 6,
+                total: 83,
+                from: 76,
+                to: 83,
+                prev_page_url: `${prefix}?search=Caf%C3%A9+%26+Kitchen+%2B&status=draft&extra=%26%3D%2B&page=5#results`,
+                next_page_url: null,
+            },
+        });
+        const first = page
+            .getByRole('navigation', { name: paginationName })
+            .getByRole('link', { name: 'Page 1', exact: true });
+        await expect(first).toBeVisible();
+        const target = new URL((await first.getAttribute('href'))!, page.url());
+        expect(target.pathname).toBe(directoryUrl);
+        expect(target.hash).toBe('#results');
+        expect([...target.searchParams]).toEqual([
+            ['search', 'Café & Kitchen +'],
+            ['status', 'draft'],
+            ['extra', '&=+'],
+            ['page', '1'],
+        ]);
+    });
+}
+
+test('UX-003 sidebar has one restaurant entry, active routes and preserved workspace exits', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await mockDirectory(page, {
+        initialUrl: `${directoryUrl}?search=Crescent&status=draft`,
+    });
+    const sidebar = page.locator('aside');
+    await expect(
+        sidebar.getByText('Coming later', { exact: true }),
+    ).toHaveCount(0);
+    await expect(sidebar.getByText('Soon', { exact: true })).toHaveCount(0);
+    await expect(sidebar.getByText('Restaurants', { exact: true })).toHaveCount(
+        0,
+    );
+    const navigation = page.getByRole('navigation', {
+        name: 'Admin navigation',
+        exact: true,
+    });
+    await expect(navigation.getByRole('link')).toHaveCount(3);
+    await expect(
+        navigation.getByRole('link', { name: 'Overview', exact: true }),
+    ).toHaveAttribute('href', '/admin');
+    await expect(
+        navigation.getByRole('link', { name: 'User directory', exact: true }),
+    ).toHaveAttribute('href', '/admin/users');
+    await expect(
+        navigation.getByRole('link', {
+            name: 'Restaurant directory',
+            exact: true,
+        }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(
+        sidebar.getByText('Protected admin workspace', { exact: true }),
+    ).toBeVisible();
+    await expect(
+        sidebar.getByRole('link', {
+            name: 'Go to User Dashboard',
+            exact: true,
+        }),
+    ).toHaveAttribute('href', '/dashboard');
+    const explore = sidebar.getByRole('link', {
+        name: 'Visit HalalSpot',
+        exact: true,
+    });
+    await expect(explore).toHaveAttribute('href', '/');
+    await expect(explore).toHaveCSS('min-height', '44px');
+
+    await page.route('**/admin/restaurants/create', (route) =>
+        route.fulfill({
+            headers: { 'X-Inertia': 'true' },
+            json: {
+                component: 'admin/restaurants/create',
+                props: {
+                    provinces: [],
+                    errors: {},
+                    auth: { user: null, canSavePlaces: false },
+                    name: 'HalalSpot',
+                },
+                url: '/admin/restaurants/create',
+                version: null,
+                clearHistory: false,
+                encryptHistory: false,
+            },
+        }),
+    );
+    await page
+        .getByRole('link', { name: 'Create restaurant', exact: true })
+        .click();
+    await expect(
+        page.getByRole('heading', { name: 'Create restaurant', exact: true }),
+    ).toBeVisible();
+    await expect(
+        navigation.getByRole('link', {
+            name: 'Restaurant directory',
+            exact: true,
+        }),
+    ).toHaveAttribute('aria-current', 'page');
+    await page.setViewportSize({ width: 1023, height: 1000 });
+    await expect(navigation).toHaveCount(0);
+    const mobile = page.getByRole('navigation', {
+        name: 'Admin mobile navigation',
+        exact: true,
+    });
+    await expect(
+        mobile.getByRole('link', { name: 'Restaurants', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(mobile.getByRole('link')).toHaveCount(4);
+    await expect(
+        page.getByRole('button', { name: /Open.*navigation|Open.*menu/i }),
+    ).toHaveCount(0);
+});
+
+for (const appearance of ['light', 'dark'] as const) {
+    test(`UX-003 very large page counts keep mobile arrows aligned in ${appearance} mode`, async ({
+        page,
+    }) => {
+        await page.addInitScript(
+            (mode) => localStorage.setItem('appearance', mode),
+            appearance,
+        );
+        const current = 500000000000;
+        const last = 1000000000000;
+        const mock = await mockDirectory(page, {
+            pagination: {
+                current_page: current,
+                last_page: last,
+                total: last * 15,
+                from: (current - 1) * 15 + 1,
+                to: current * 15,
+                prev_page_url: `${directoryUrl}?page=${current - 1}`,
+                next_page_url: `${directoryUrl}?page=${current + 1}`,
+            },
+        });
+        const nav = page.getByRole('navigation', { name: paginationName });
+        for (const width of [320, 390, 767, 768, 1024]) {
+            await page.setViewportSize({ width, height: 1000 });
+            if (width < 768) {
+                await expect(
+                    nav.getByText(
+                        `Page ${current.toLocaleString('en-US')} of ${last.toLocaleString('en-US')}`,
+                        { exact: true },
+                    ),
+                ).toBeVisible();
+                const previous = await nav
+                    .getByRole('link', { name: 'Previous', exact: true })
+                    .boundingBox();
+                const next = await nav
+                    .getByRole('link', { name: 'Next', exact: true })
+                    .boundingBox();
+                expect(previous!.y).toBeCloseTo(next!.y, 0);
+                await expect(
+                    nav.getByRole('link', { name: /^Page \d+$/ }),
+                ).toHaveCount(0);
+            } else {
+                await expect(
+                    nav.getByRole('button', {
+                        name: `Page ${current}`,
+                        exact: true,
+                    }),
+                ).toHaveAttribute('aria-current', 'page');
+                await expect(
+                    nav.getByRole('link', { name: /^Page \d+$/ }),
+                ).toHaveCount(4);
+            }
+            expect(
+                await page.evaluate(
+                    () =>
+                        document.documentElement.scrollWidth <=
+                        window.innerWidth,
+                ),
+            ).toBe(true);
+        }
+        expect(mock.requests).toHaveLength(0);
+    });
+}
+
+test('UX-003 falls back to a valid previous URL when the next URL is unsafe', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1024, height: 1000 });
+    const previous = '?search=Caf%C3%A9&status=draft&extra=keep%2Bme&page=2';
+    await mockDirectory(page, {
+        pagination: {
+            current_page: 3,
+            last_page: 6,
+            total: 83,
+            from: 31,
+            to: 45,
+            prev_page_url: previous,
+            next_page_url: 'https://outside.example/admin/restaurants?page=4',
+        },
+    });
+    const nav = page.getByRole('navigation', { name: paginationName });
+    await expect(
+        nav.getByRole('link', { name: 'Previous', exact: true }),
+    ).toHaveAttribute('href', previous);
+    await expect(
+        nav.getByRole('button', { name: 'Next', exact: true }),
+    ).toBeDisabled();
+    const link = nav.getByRole('link', { name: 'Page 4', exact: true });
+    await expect(link).toBeVisible();
+    const target = new URL((await link.getAttribute('href'))!, page.url());
+    expect(target.pathname).toBe(directoryUrl);
+    expect([...target.searchParams]).toEqual([
+        ['search', 'Café'],
+        ['status', 'draft'],
+        ['extra', 'keep+me'],
+        ['page', '4'],
+    ]);
+});
+
+test('UX-003 rejects same-origin blob URLs for all pagination destinations', async ({
+    page,
+    baseURL,
+}) => {
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    const origin = new URL(baseURL!).origin;
+    const blobUrl = `blob:${origin}/00000000-0000-4000-8000-000000000000`;
+    // Blob URLs inherit an origin, so an origin check alone is insufficient.
+    expect(new URL(blobUrl).origin).toBe(origin);
+    const mock = await mockDirectory(page, {
+        pagination: {
+            current_page: 3,
+            last_page: 6,
+            total: 83,
+            from: 31,
+            to: 45,
+            prev_page_url: blobUrl,
+            next_page_url: blobUrl,
+        },
+    });
+    const nav = page.getByRole('navigation', { name: paginationName });
+    await expect(nav.getByRole('link')).toHaveCount(0);
+    for (const label of [
+        'Previous',
+        'Next',
+        'Page 1',
+        'Page 2',
+        'Page 3',
+        'Page 4',
+        'Page 6',
+    ]) {
+        await expect(
+            nav.getByRole('button', { name: label, exact: true }),
+        ).toBeDisabled();
+    }
+    await expect(
+        page.getByText('Showing 31–45 of 83 restaurants', { exact: true }),
+    ).toBeVisible();
+    expect(mock.requests).toHaveLength(0);
+});
