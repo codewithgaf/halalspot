@@ -49,7 +49,12 @@ const stats = {
     archivedRestaurants: 0,
 };
 
-async function mockDirectory(page: Page) {
+type DirectoryMockOptions = {
+    beforeResponse?: (url: URL) => Promise<void>;
+    shouldFail?: (url: URL) => boolean;
+};
+
+async function mockDirectory(page: Page, options: DirectoryMockOptions = {}) {
     const requests: URL[] = [];
 
     await page.route(/\/admin\/restaurants(?:\?[^#]*)?$/, async (route) => {
@@ -146,6 +151,14 @@ async function mockDirectory(page: Page) {
 
         if (route.request().headers()['x-inertia']) {
             requests.push(url);
+
+            await options.beforeResponse?.(url);
+
+            if (options.shouldFail?.(url)) {
+                await route.abort('failed');
+
+                return;
+            }
 
             await route.fulfill({
                 json: payload,
@@ -321,10 +334,16 @@ test('statistics cards display global counts and filter restaurant records', asy
     ).toEqual(['draft', 'published', 'archived', null]);
 });
 
-test('statistics cards preserve applied search and synchronize with manual filters', async ({
+test('statistics cards preserve applied search and synchronize with automatic filters', async ({
     page,
 }) => {
     const mock = await mockDirectory(page);
+    await expect(
+        page.getByRole('button', {
+            name: 'Apply filters',
+            exact: true,
+        }),
+    ).toHaveCount(0);
 
     const statistics = page.getByRole('region', {
         name: 'Restaurant directory statistics',
@@ -340,17 +359,18 @@ test('statistics cards preserve applied search and synchronize with manual filte
 
     const publicationStatus = page.getByLabel('Publication status');
 
-    // Apply a search matching one draft and one published restaurant.
+    // Automatically search for matching restaurants.
     await search.fill('Crescent');
 
-    await page
-        .getByRole('button', {
-            name: 'Apply filters',
-            exact: true,
-        })
-        .click();
-
     await expect(results.getByRole('listitem')).toHaveCount(2);
+
+    await expect(
+        page
+            .getByRole('search', {
+                name: 'Filter restaurant directory',
+            })
+            .getByRole('status'),
+    ).toHaveText('2 results');
 
     // Apply the draft status through a statistics card.
     await statistics
@@ -379,15 +399,10 @@ test('statistics cards preserve applied search and synchronize with manual filte
 
     expect(draftRequest?.searchParams.get('status')).toBe('draft');
 
-    // Apply a different status through the dropdown.
+    // Changing the dropdown automatically applies the status.
     await publicationStatus.selectOption('published');
 
-    await page
-        .getByRole('button', {
-            name: 'Apply filters',
-            exact: true,
-        })
-        .click();
+    await expect(publicationStatus).toHaveValue('published');
 
     await expect(
         statistics.getByRole('button', {
@@ -506,4 +521,594 @@ test('statistics cards support keyboard interaction and reset pagination', async
     expect(mock.requests.at(-1)?.searchParams.get('status')).toBe('draft');
 
     expect(mock.requests.at(-1)?.searchParams.get('page')).toBeNull();
+});
+
+test('automatically searches restaurants after the debounce interval', async ({
+    page,
+}) => {
+    const mock = await mockDirectory(page);
+
+    const search = page.getByRole('searchbox', {
+        name: 'Search name or city',
+    });
+
+    const results = page.getByRole('region', {
+        name: 'Restaurant directory results',
+    });
+
+    const statistics = page.getByRole('region', {
+        name: 'Restaurant directory statistics',
+    });
+
+    // The initial page contains fifteen restaurant records.
+    await expect(results.getByRole('listitem')).toHaveCount(15);
+
+    expect(mock.requests).toHaveLength(0);
+
+    // Type a search query without clicking Apply filters.
+    await search.pressSequentially('Crescent', {
+        delay: 50,
+    });
+
+    // No request should be sent while the user is typing.
+    expect(mock.requests).toHaveLength(0);
+
+    // After typing stops, exactly one request should be sent.
+    await expect.poll(() => mock.requests.length).toBe(1);
+
+    // The request contains the complete search query.
+    expect(mock.requests[0].searchParams.get('search')).toBe('Crescent');
+
+    // The server returns one draft and one published restaurant.
+    await expect(results.getByRole('listitem')).toHaveCount(2);
+
+    await expect(
+        results.getByRole('heading', {
+            name: 'Crescent Restaurant',
+            exact: true,
+        }),
+    ).toBeVisible();
+
+    await expect(
+        results.getByRole('heading', {
+            name: 'Crescent Kitchen',
+            exact: true,
+        }),
+    ).toBeVisible();
+
+    // The search input must retain its value and focus.
+    await expect(search).toHaveValue('Crescent');
+    await expect(search).toBeFocused();
+
+    // Searching must not change global restaurant statistics.
+    await expect(
+        statistics
+            .getByRole('button', {
+                name: /^Total restaurants/,
+            })
+            .getByText('17', { exact: true }),
+    ).toBeVisible();
+
+    // Clearing the search automatically restores all records.
+    await search.fill('');
+
+    await expect.poll(() => mock.requests.length).toBe(2);
+
+    await expect(results.getByRole('listitem')).toHaveCount(15);
+
+    await expect(search).toHaveValue('');
+});
+
+test('latest status selection wins while an earlier filter request is pending', async ({
+    page,
+}) => {
+    let releaseResponse: () => void = () => {};
+
+    const delayedResponse = new Promise<void>((resolve) => {
+        releaseResponse = resolve;
+    });
+
+    const mock = await mockDirectory(page, {
+        beforeResponse: async (url) => {
+            if (url.searchParams.get('status') === 'draft') {
+                await delayedResponse;
+            }
+        },
+    });
+
+    const statistics = page.getByRole('region', {
+        name: 'Restaurant directory statistics',
+    });
+
+    const results = page.getByRole('region', {
+        name: 'Restaurant directory results',
+    });
+
+    const totalCard = statistics.getByRole('button', {
+        name: /^Total restaurants/,
+    });
+
+    const draftCard = statistics.getByRole('button', {
+        name: /^Private drafts/,
+    });
+
+    const publicationStatus = page.getByLabel('Publication status');
+
+    try {
+        await expect(totalCard).toHaveAttribute('aria-pressed', 'true');
+
+        // Start a Draft request but hold its response.
+        await draftCard.click();
+
+        await expect.poll(() => mock.requests.length).toBe(1);
+
+        expect(mock.requests[0].searchParams.get('status')).toBe('draft');
+
+        // Change the intended filter before Draft completes.
+        await totalCard.click();
+
+        // Restore the delayed server response.
+        releaseResponse();
+
+        // The final state must represent the latest selection.
+        await expect.poll(() => mock.requests.length).toBe(2);
+
+        expect(
+            mock.requests.at(-1)?.searchParams.get('status') || null,
+        ).toBeNull();
+
+        await expect(totalCard).toHaveAttribute('aria-pressed', 'true');
+
+        await expect(draftCard).toHaveAttribute('aria-pressed', 'false');
+
+        await expect(publicationStatus).toHaveValue('');
+
+        await expect(
+            results.getByRole('heading', {
+                name: 'Crescent Kitchen',
+                exact: true,
+            }),
+        ).toBeVisible();
+
+        await expect(results.getByRole('listitem')).toHaveCount(15);
+    } finally {
+        releaseResponse();
+    }
+});
+
+test('newer search input is preserved while an earlier search response is pending', async ({
+    page,
+}) => {
+    let releaseResponse: () => void = () => {};
+
+    const delayedResponse = new Promise<void>((resolve) => {
+        releaseResponse = resolve;
+    });
+
+    // Install the clock before loading the application.
+    await page.clock.install({
+        time: new Date('2026-12-03T08:00:00'),
+    });
+
+    const mock = await mockDirectory(page, {
+        beforeResponse: async (url) => {
+            if (url.searchParams.get('search') === 'Crescent') {
+                await delayedResponse;
+            }
+        },
+    });
+
+    const search = page.getByRole('searchbox', {
+        name: 'Search name or city',
+    });
+
+    const results = page.getByRole('region', {
+        name: 'Restaurant directory results',
+    });
+
+    try {
+        await expect(search).toBeVisible();
+
+        await page.clock.pauseAt(new Date('2026-12-03T09:00:00'));
+
+        // Dispatch the initial search.
+        await search.fill('Crescent');
+
+        await page.clock.runFor(350);
+
+        await expect.poll(() => mock.requests.length).toBe(1);
+
+        expect(mock.requests[0].searchParams.get('search')).toBe('Crescent');
+
+        // Observe cancellation of the obsolete request.
+        const cancelledRequest = page.waitForEvent('requestfailed', {
+            predicate: (request) =>
+                new URL(request.url()).searchParams.get('search') ===
+                'Crescent',
+            timeout: 5000,
+        });
+
+        // Change the search without advancing the debounce timer.
+        await search.fill('Demo');
+
+        await expect(search).toHaveValue('Demo');
+
+        // The old request must be cancelled immediately,
+        // before the next debounced request is dispatched.
+        await cancelledRequest;
+
+        expect(mock.requests).toHaveLength(1);
+
+        releaseResponse();
+
+        // Complete the new debounce interval.
+        await page.clock.runFor(350);
+
+        await expect.poll(() => mock.requests.length).toBe(2);
+
+        expect(mock.requests.at(-1)?.searchParams.get('search')).toBe('Demo');
+
+        await expect(search).toHaveValue('Demo');
+
+        await expect(
+            results.getByRole('heading', {
+                name: 'Demo Draft 15',
+                exact: true,
+            }),
+        ).toBeVisible();
+
+        await expect(
+            results.getByRole('heading', {
+                name: 'Crescent Kitchen',
+                exact: true,
+            }),
+        ).toHaveCount(0);
+
+        await expect(results.getByRole('listitem')).toHaveCount(15);
+    } finally {
+        releaseResponse();
+
+        await page.clock.resume();
+    }
+});
+
+test('displays loading feedback while restaurant filters are updating', async ({
+    page,
+}) => {
+    let releaseResponse: () => void = () => {};
+
+    const delayedResponse = new Promise<void>((resolve) => {
+        releaseResponse = resolve;
+    });
+
+    const mock = await mockDirectory(page, {
+        beforeResponse: async (url) => {
+            if (url.searchParams.get('search') === 'Crescent') {
+                await delayedResponse;
+            }
+        },
+    });
+
+    const toolbar = page.getByRole('search', {
+        name: 'Filter restaurant directory',
+    });
+
+    const feedback = toolbar.getByRole('status');
+
+    const search = page.getByRole('searchbox', {
+        name: 'Search name or city',
+    });
+
+    const results = page.getByRole('region', {
+        name: 'Restaurant directory results',
+    });
+
+    try {
+        // Initially display the server-confirmed result count.
+        await expect(feedback).toHaveText('17 results');
+
+        await expect(results.getByRole('listitem')).toHaveCount(15);
+
+        // Start a search and hold its server response.
+        await search.fill('Crescent');
+
+        await expect.poll(() => mock.requests.length).toBe(1);
+
+        // Communicate that the request is active.
+        await expect(feedback).toHaveText('Searching...');
+
+        // Preserve previous results during loading.
+        await expect(results.getByRole('listitem')).toHaveCount(15);
+
+        // Keep the search field interactive.
+        await expect(search).toBeEnabled();
+
+        await expect(search).toHaveValue('Crescent');
+
+        // Complete the server response.
+        releaseResponse();
+
+        await expect(feedback).toHaveText('2 results');
+
+        await expect(results.getByRole('listitem')).toHaveCount(2);
+
+        await expect(search).toHaveValue('Crescent');
+    } finally {
+        releaseResponse();
+    }
+});
+
+test('preserves filters and allows retry after a network failure', async ({
+    page,
+}) => {
+    let shouldFailSearch = true;
+
+    const mock = await mockDirectory(page, {
+        shouldFail: (url) =>
+            shouldFailSearch && url.searchParams.get('search') === 'Crescent',
+    });
+
+    const toolbar = page.getByRole('search', {
+        name: 'Filter restaurant directory',
+    });
+
+    const feedback = toolbar.getByRole('status');
+
+    const search = page.getByRole('searchbox', {
+        name: 'Search name or city',
+    });
+
+    const publicationStatus = page.getByLabel('Publication status');
+
+    const results = page.getByRole('region', {
+        name: 'Restaurant directory results',
+    });
+
+    // Verify the initial server-confirmed results.
+    await expect(feedback).toHaveText('17 results');
+
+    await expect(results.getByRole('listitem')).toHaveCount(15);
+
+    // Select Draft before simulating the failed search.
+    await publicationStatus.selectOption('draft');
+
+    await expect(feedback).toHaveText('16 results');
+
+    // Simulate a failed network request.
+    await search.fill('Crescent');
+
+    await expect.poll(() => mock.requests.length).toBe(2);
+
+    // Communicate that the displayed results are outdated.
+    await expect(feedback).toHaveText('Previous results');
+
+    await expect(toolbar.getByRole('alert')).toContainText(
+        'Unable to update results',
+    );
+
+    // Preserve the administrator's intended filters.
+    await expect(search).toHaveValue('Crescent');
+
+    await expect(publicationStatus).toHaveValue('draft');
+
+    // Preserve previously confirmed restaurant records.
+    await expect(results.getByRole('listitem')).toHaveCount(15);
+
+    const retry = toolbar.getByRole('button', {
+        name: 'Retry search',
+        exact: true,
+    });
+
+    await expect(retry).toBeEnabled();
+
+    // Restore the connection.
+    shouldFailSearch = false;
+
+    // Retry the latest intended filters.
+    await retry.click();
+
+    await expect.poll(() => mock.requests.length).toBe(3);
+
+    const retryRequest = mock.requests.at(-1);
+
+    expect(retryRequest?.searchParams.get('search')).toBe('Crescent');
+
+    expect(retryRequest?.searchParams.get('status')).toBe('draft');
+
+    // Verify successful recovery.
+    await expect(feedback).toHaveText('1 result');
+
+    await expect(toolbar.getByRole('alert')).toHaveCount(0);
+
+    await expect(retry).toHaveCount(0);
+
+    await expect(results.getByRole('listitem')).toHaveCount(1);
+
+    await expect(
+        results.getByRole('heading', {
+            name: 'Crescent Restaurant',
+            exact: true,
+        }),
+    ).toBeVisible();
+
+    await expect(search).toHaveValue('Crescent');
+
+    await expect(publicationStatus).toHaveValue('draft');
+});
+
+test('clearing filters cancels an active search and restores the default directory', async ({
+    page,
+}) => {
+    let releaseResponse: () => void = () => {};
+
+    const delayedResponse = new Promise<void>((resolve) => {
+        releaseResponse = resolve;
+    });
+
+    const mock = await mockDirectory(page, {
+        beforeResponse: async (url) => {
+            if (url.searchParams.get('search') === 'Crescent') {
+                await delayedResponse;
+            }
+        },
+    });
+
+    const toolbar = page.getByRole('search', {
+        name: 'Filter restaurant directory',
+    });
+
+    const feedback = toolbar.getByRole('status');
+
+    const search = page.getByRole('searchbox', {
+        name: 'Search name or city',
+    });
+
+    const publicationStatus = page.getByLabel('Publication status');
+
+    const statistics = page.getByRole('region', {
+        name: 'Restaurant directory statistics',
+    });
+
+    const results = page.getByRole('region', {
+        name: 'Restaurant directory results',
+    });
+
+    const clear = toolbar.getByRole('button', {
+        name: 'Clear filters',
+        exact: true,
+    });
+
+    try {
+        await expect(feedback).toHaveText('17 results');
+
+        await expect(clear).toBeDisabled();
+
+        // Start a search and hold its response.
+        await search.fill('Crescent');
+
+        await expect.poll(() => mock.requests.length).toBe(1);
+
+        await expect(feedback).toHaveText('Searching...');
+
+        await expect(clear).toBeEnabled();
+
+        // Observe the obsolete request being cancelled.
+        const cancelledRequest = page.waitForEvent('requestfailed', {
+            predicate: (request) =>
+                new URL(request.url()).searchParams.get('search') ===
+                'Crescent',
+        });
+
+        // Clear filters while the search is active.
+        await Promise.all([cancelledRequest, clear.click()]);
+
+        // Release the obsolete response after cancellation.
+        releaseResponse();
+
+        await expect.poll(() => mock.requests.length).toBe(2);
+
+        const latestRequest = mock.requests.at(-1);
+
+        expect(latestRequest?.searchParams.get('search') || '').toBe('');
+
+        expect(latestRequest?.searchParams.get('status') || '').toBe('');
+
+        // Verify the default directory is restored.
+        await expect(search).toHaveValue('');
+
+        await expect(publicationStatus).toHaveValue('');
+
+        await expect(feedback).toHaveText('17 results');
+
+        await expect(results.getByRole('listitem')).toHaveCount(15);
+
+        await expect(
+            statistics.getByRole('button', {
+                name: /^Total restaurants/,
+            }),
+        ).toHaveAttribute('aria-pressed', 'true');
+
+        await expect(toolbar.getByRole('alert')).toHaveCount(0);
+
+        await expect(clear).toBeDisabled();
+    } finally {
+        releaseResponse();
+    }
+});
+
+test('pagination is unavailable while restaurant filters are updating', async ({
+    page,
+}) => {
+    let releaseResponse: () => void = () => {};
+
+    const delayedResponse = new Promise<void>((resolve) => {
+        releaseResponse = resolve;
+    });
+
+    const mock = await mockDirectory(page, {
+        beforeResponse: async (url) => {
+            if (url.searchParams.get('search') === 'Demo') {
+                await delayedResponse;
+            }
+        },
+    });
+
+    const pagination = page.getByRole('navigation', {
+        name: 'Restaurant directory pagination',
+    });
+
+    const search = page.getByRole('searchbox', {
+        name: 'Search name or city',
+    });
+
+    const feedback = page
+        .getByRole('search', {
+            name: 'Filter restaurant directory',
+        })
+        .getByRole('status');
+
+    const next = pagination.getByRole('link', {
+        name: 'Next',
+        exact: true,
+    });
+
+    try {
+        // Pagination is initially available.
+        await expect(next).toBeVisible();
+
+        // Begin filtering and hold the response.
+        await search.fill('Demo');
+
+        await expect.poll(() => mock.requests.length).toBe(1);
+
+        await expect(feedback).toHaveText('Searching...');
+
+        // Pagination must not navigate using outdated filters.
+        await expect(next).toHaveCount(0);
+
+        await expect(
+            pagination.getByText('Next', {
+                exact: true,
+            }),
+        ).toHaveAttribute('aria-disabled', 'true');
+
+        // Filtering remains interactive.
+        await expect(search).toBeEnabled();
+
+        releaseResponse();
+
+        await expect(feedback).toHaveText('15 results');
+
+        // Fifteen matching restaurants fit on one page.
+        await expect(pagination).toHaveCount(0);
+
+        // Clearing the search restores pagination.
+        await search.fill('');
+
+        await expect(feedback).toHaveText('17 results');
+
+        await expect(next).toBeVisible();
+    } finally {
+        releaseResponse();
+    }
 });

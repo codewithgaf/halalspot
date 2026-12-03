@@ -4,9 +4,10 @@ import type { PaginatedRestaurants } from './types';
 
 type Props = {
     restaurants: PaginatedRestaurants;
+    disabled?: boolean;
 };
 
-export function RestaurantPagination({ restaurants }: Props) {
+export function RestaurantPagination({ restaurants, disabled = false }: Props) {
     if (restaurants.last_page <= 1) {
         return null;
     }
@@ -24,7 +25,7 @@ export function RestaurantPagination({ restaurants }: Props) {
             </span>
 
             <div className="flex gap-2">
-                {restaurants.prev_page_url ? (
+                {!disabled && restaurants.prev_page_url ? (
                     <Link
                         href={restaurants.prev_page_url}
                         preserveScroll
@@ -43,7 +44,7 @@ export function RestaurantPagination({ restaurants }: Props) {
                     </span>
                 )}
 
-                {restaurants.next_page_url ? (
+                {!disabled && restaurants.next_page_url ? (
                     <Link
                         href={restaurants.next_page_url}
                         preserveScroll

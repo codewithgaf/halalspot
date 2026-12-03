@@ -37,3 +37,5 @@ export type RestaurantDirectoryProps = {
     filters: RestaurantDirectoryFilters;
     stats: RestaurantDirectoryStats;
 };
+
+export type RestaurantFilterPhase = 'idle' | 'debouncing' | 'loading' | 'error';
