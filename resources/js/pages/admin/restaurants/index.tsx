@@ -1,6 +1,9 @@
-import { Link, Head } from '@inertiajs/react';
+import { Link, Head, router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
-import type { RestaurantDirectoryProps } from '@/components/admin/restaurants/types';
+import type {
+    RestaurantDirectoryProps,
+    RestaurantPublicationStatus,
+} from '@/components/admin/restaurants/types';
 import { RestaurantStats } from '@/components/admin/restaurants/restaurant-stats';
 import { RestaurantList } from '@/components/admin/restaurants/restaurant-list';
 import { RestaurantFilters } from '@/components/admin/restaurants/restaurant-filters';
@@ -11,6 +14,25 @@ export default function RestaurantDirectory({
     filters,
     stats,
 }: RestaurantDirectoryProps) {
+    function handleStatusChange(status: RestaurantPublicationStatus | null) {
+        if (filters.status === status && restaurants.current_page === 1) {
+            return;
+        }
+
+        router.get(
+            '/admin/restaurants',
+            {
+                search: filters.search,
+                status: status ?? '',
+            },
+            {
+                replace: true,
+                preserveScroll: true,
+                preserveState: true,
+            },
+        );
+    }
+
     return (
         <>
             <Head title="Admin · Restaurant Directory" />
@@ -40,7 +62,12 @@ export default function RestaurantDirectory({
                     </Link>
                 </header>
 
-                <RestaurantStats stats={stats} />
+                <RestaurantStats
+                    stats={stats}
+                    activeStatus={filters.status}
+                    onStatusChange={handleStatusChange}
+                />
+
                 <RestaurantFilters filters={filters} />
                 <RestaurantList restaurants={restaurants.data} />
                 <RestaurantPagination restaurants={restaurants} />

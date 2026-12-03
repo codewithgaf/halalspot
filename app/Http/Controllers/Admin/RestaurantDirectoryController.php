@@ -71,6 +71,11 @@ class RestaurantDirectoryController extends Controller
                 ->restaurants()
                 ->where('publication_status', 'published')
                 ->count(),
+
+            'archivedRestaurants' => Place::query()
+                ->restaurants()
+                ->where('publication_status', 'archived')
+                ->count(),
         ];
 
         return Inertia::render('admin/restaurants/index', [

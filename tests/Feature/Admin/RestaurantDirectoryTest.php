@@ -398,6 +398,7 @@ it('shows global restaurant statistics independently of directory filters', func
                 ->where('stats.totalRestaurants', 3)
                 ->where('stats.draftRestaurants', 1)
                 ->where('stats.publishedRestaurants', 1)
+                ->where('stats.archivedRestaurants', 1)
                 ->etc()
         );
 });

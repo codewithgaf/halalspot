@@ -29,6 +29,7 @@ export type RestaurantDirectoryStats = {
     totalRestaurants: number;
     draftRestaurants: number;
     publishedRestaurants: number;
+    archivedRestaurants: number;
 };
 
 export type RestaurantDirectoryProps = {
