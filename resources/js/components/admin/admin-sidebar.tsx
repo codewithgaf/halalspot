@@ -65,21 +65,6 @@ export function AdminSidebar({ currentPath, onNavigate }: AdminSidebarProps) {
                         })}
                     </div>
                 </div>
-                <div>
-                    <p className="px-3 pb-3 text-[10px] font-bold tracking-[0.2em] text-emerald-100/40 uppercase">
-                        Coming later
-                    </p>
-                    <div
-                        className="flex items-center gap-3 rounded-xl px-3.5 py-3 text-[13px] text-emerald-50/40"
-                        aria-disabled="true"
-                    >
-                        <MapPin className="size-[18px]" aria-hidden="true" />
-                        <span className="flex-1">Restaurants</span>
-                        <span className="rounded-md bg-white/8 px-2 py-1 text-[10px] font-medium">
-                            Soon
-                        </span>
-                    </div>
-                </div>
             </nav>
             <div className="space-y-3 border-t border-white/10 p-4">
                 <div className="flex items-start gap-2.5 rounded-xl bg-white/6 p-3 text-[11px] leading-5 text-emerald-50/65">

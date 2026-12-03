@@ -1,16 +1,180 @@
-import { Link, Head } from '@inertiajs/react';
+import { Link, Head, router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
-import type { RestaurantDirectoryProps } from '@/components/admin/restaurants/types';
+import { useEffect, useRef, useState } from 'react';
+import type {
+    RestaurantDirectoryProps,
+    RestaurantFilterPhase,
+    RestaurantPublicationStatus,
+} from '@/components/admin/restaurants/types';
 import { RestaurantStats } from '@/components/admin/restaurants/restaurant-stats';
 import { RestaurantList } from '@/components/admin/restaurants/restaurant-list';
 import { RestaurantFilters } from '@/components/admin/restaurants/restaurant-filters';
 import { RestaurantPagination } from '@/components/admin/restaurants/restaurant-pagination';
+
+const SEARCH_DEBOUNCE_MS = 350;
 
 export default function RestaurantDirectory({
     restaurants,
     filters,
     stats,
 }: RestaurantDirectoryProps) {
+    const [search, setSearch] = useState(filters.search);
+
+    const [status, setStatus] = useState<RestaurantPublicationStatus | null>(
+        filters.status,
+    );
+    const [filterPhase, setFilterPhase] =
+        useState<RestaurantFilterPhase>('idle');
+
+    const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const activeRequest = useRef<{ cancel: () => void } | null>(null);
+
+    const requestSequence = useRef(0);
+
+    useEffect(() => {
+        setSearch(filters.search);
+        setStatus(filters.status);
+    }, [filters.search, filters.status]);
+
+    useEffect(() => {
+        return () => {
+            if (searchTimer.current !== null) {
+                clearTimeout(searchTimer.current);
+                searchTimer.current = null;
+            }
+
+            requestSequence.current += 1;
+
+            const request = activeRequest.current;
+
+            activeRequest.current = null;
+
+            request?.cancel();
+        };
+    }, []);
+
+    function cancelPendingSearch() {
+        if (searchTimer.current !== null) {
+            clearTimeout(searchTimer.current);
+            searchTimer.current = null;
+        }
+    }
+
+    function cancelActiveRequest() {
+        const request = activeRequest.current;
+
+        activeRequest.current = null;
+
+        request?.cancel();
+    }
+
+    function applyFilters(
+        nextSearch: string,
+        nextStatus: RestaurantPublicationStatus | null,
+        force = false,
+    ) {
+        cancelPendingSearch();
+
+        const normalizedSearch = nextSearch.trim();
+
+        const hadActiveRequest = activeRequest.current !== null;
+
+        if (
+            !force &&
+            !hadActiveRequest &&
+            filters.search === normalizedSearch &&
+            filters.status === nextStatus &&
+            restaurants.current_page === 1
+        ) {
+            setFilterPhase('idle');
+
+            return;
+        }
+
+        const requestId = ++requestSequence.current;
+
+        cancelActiveRequest();
+
+        setFilterPhase('loading');
+
+        router.get(
+            '/admin/restaurants',
+            {
+                search: normalizedSearch,
+                status: nextStatus ?? '',
+            },
+            {
+                replace: true,
+                preserveScroll: true,
+                preserveState: true,
+
+                onCancelToken: (cancelToken) => {
+                    if (requestSequence.current === requestId) {
+                        activeRequest.current = cancelToken;
+                    } else {
+                        cancelToken.cancel();
+                    }
+                },
+
+                onNetworkError: () => {
+                    if (requestSequence.current === requestId) {
+                        setFilterPhase('error');
+                    }
+
+                    return false;
+                },
+
+                onFinish: () => {
+                    if (requestSequence.current === requestId) {
+                        activeRequest.current = null;
+
+                        setFilterPhase((currentPhase) =>
+                            currentPhase === 'error' ? 'error' : 'idle',
+                        );
+                    }
+                },
+            },
+        );
+    }
+
+    function handleSearchChange(nextSearch: string) {
+        setSearch(nextSearch);
+
+        cancelPendingSearch();
+
+        requestSequence.current += 1;
+
+        cancelActiveRequest();
+
+        setFilterPhase('debouncing');
+
+        searchTimer.current = setTimeout(() => {
+            searchTimer.current = null;
+
+            applyFilters(nextSearch, status);
+        }, SEARCH_DEBOUNCE_MS);
+    }
+
+    function handleStatusChange(
+        nextStatus: RestaurantPublicationStatus | null,
+    ) {
+        setStatus(nextStatus);
+
+        applyFilters(search, nextStatus);
+    }
+
+    function clearFilters() {
+        setSearch('');
+        setStatus(null);
+
+        applyFilters('', null);
+    }
+
+    function retryFilters() {
+        applyFilters(search, status, true);
+    }
+
     return (
         <>
             <Head title="Admin · Restaurant Directory" />
@@ -40,10 +204,30 @@ export default function RestaurantDirectory({
                     </Link>
                 </header>
 
-                <RestaurantStats stats={stats} />
-                <RestaurantFilters filters={filters} />
+                <RestaurantStats
+                    stats={stats}
+                    activeStatus={filters.status}
+                    onStatusChange={handleStatusChange}
+                />
+
+                <RestaurantFilters
+                    search={search}
+                    status={status}
+                    total={restaurants.total}
+                    phase={filterPhase}
+                    onSearchChange={handleSearchChange}
+                    onStatusChange={handleStatusChange}
+                    onApply={() => applyFilters(search, status)}
+                    onClear={clearFilters}
+                    onRetry={retryFilters}
+                />
+
                 <RestaurantList restaurants={restaurants.data} />
-                <RestaurantPagination restaurants={restaurants} />
+
+                <RestaurantPagination
+                    restaurants={restaurants}
+                    disabled={filterPhase !== 'idle'}
+                />
             </div>
         </>
     );

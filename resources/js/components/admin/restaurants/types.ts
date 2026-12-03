@@ -29,6 +29,7 @@ export type RestaurantDirectoryStats = {
     totalRestaurants: number;
     draftRestaurants: number;
     publishedRestaurants: number;
+    archivedRestaurants: number;
 };
 
 export type RestaurantDirectoryProps = {
@@ -36,3 +37,5 @@ export type RestaurantDirectoryProps = {
     filters: RestaurantDirectoryFilters;
     stats: RestaurantDirectoryStats;
 };
+
+export type RestaurantFilterPhase = 'idle' | 'debouncing' | 'loading' | 'error';
