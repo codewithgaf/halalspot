@@ -1,5 +1,6 @@
-import { ImagePlus } from 'lucide-react';
-import type { ChangeEvent } from 'react';
+import { Check, ImagePlus, X } from 'lucide-react';
+import { useRef, type ChangeEvent } from 'react';
+import { Button } from '@/components/ui/button';
 
 export type SelectedRestaurantPhoto = {
     id: string;
@@ -26,6 +27,17 @@ export function RestaurantPhotosSection({
     onRemove,
     onSelectCover,
 }: Props) {
+    const pickerRef = useRef<HTMLInputElement>(null);
+    const removalButtons = useRef(new Map<string, HTMLButtonElement>());
+
+    function removePreview(id: string, index: number) {
+        if (processing) return;
+        const next = photos[index + 1] ?? photos[index - 1];
+        onRemove(id);
+        if (next) removalButtons.current.get(next.id)?.focus();
+        else pickerRef.current?.focus();
+    }
+
     return (
         <section
             aria-labelledby="photos-heading"
@@ -67,6 +79,7 @@ export function RestaurantPhotosSection({
                         JPG, PNG, or WebP · Up to 5 photos · 5 MB each
                     </span>
                     <input
+                        ref={pickerRef}
                         id="restaurant-photos"
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
@@ -99,49 +112,111 @@ export function RestaurantPhotosSection({
                 </div>
 
                 {photos.length > 0 && (
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
-                        {photos.map((photo) => (
-                            <div
-                                key={photo.id}
-                                className="overflow-hidden rounded-xl border border-slate-200 dark:border-white/15"
-                            >
-                                <img
-                                    src={photo.previewUrl}
-                                    alt={`Preview of ${photo.file.name}`}
-                                    className="aspect-square w-full object-cover"
-                                />
-                                <div className="space-y-2 p-2">
-                                    <p
-                                        className="truncate text-xs text-slate-600 dark:text-slate-300"
-                                        title={photo.file.name}
-                                    >
-                                        {photo.file.name}
-                                    </p>
-                                    <label className="flex min-h-11 items-center gap-2 text-xs">
-                                        <input
-                                            type="radio"
-                                            name="restaurant-cover-photo"
-                                            checked={coverPhotoId === photo.id}
-                                            disabled={processing}
-                                            onChange={() =>
-                                                onSelectCover(photo.id)
-                                            }
+                    <p
+                        id="restaurant-cover-help"
+                        className="text-xs text-slate-600 dark:text-slate-400"
+                    >
+                        Choose a cover photo to represent the restaurant in
+                        listings.
+                    </p>
+                )}
+
+                {photos.length > 0 && (
+                    <fieldset
+                        aria-describedby="restaurant-cover-help"
+                        className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3"
+                    >
+                        <legend className="sr-only">
+                            Restaurant cover photo selection
+                        </legend>
+                        {photos.map((photo, index) => {
+                            const isCover = coverPhotoId === photo.id;
+                            return (
+                                <div
+                                    key={photo.id}
+                                    className={`min-w-0 overflow-hidden rounded-xl border ${isCover ? 'border-emerald-500 ring-1 ring-emerald-500/30 dark:border-emerald-400' : 'border-slate-200 dark:border-white/15'}`}
+                                >
+                                    <div className="relative">
+                                        <img
+                                            src={photo.previewUrl}
+                                            alt={`Preview of ${photo.file.name}`}
+                                            className="aspect-square w-full object-cover"
                                         />
-                                        Cover photo
-                                    </label>
-                                    <button
-                                        type="button"
-                                        disabled={processing}
-                                        onClick={() => onRemove(photo.id)}
-                                        aria-label={`Remove ${photo.file.name}`}
-                                        className="min-h-11 rounded px-2 text-xs font-medium text-red-700 hover:underline focus-visible:outline-2 focus-visible:outline-emerald-500 disabled:opacity-50 dark:text-red-400"
-                                    >
-                                        Remove
-                                    </button>
+                                        {isCover && (
+                                            <span
+                                                aria-hidden="true"
+                                                className="absolute top-2 left-2 rounded-full bg-emerald-700 px-2 py-1 text-[10px] font-semibold text-white"
+                                            >
+                                                Cover
+                                            </span>
+                                        )}
+                                        <Button
+                                            ref={(button) => {
+                                                if (button)
+                                                    removalButtons.current.set(
+                                                        photo.id,
+                                                        button,
+                                                    );
+                                                else
+                                                    removalButtons.current.delete(
+                                                        photo.id,
+                                                    );
+                                            }}
+                                            type="button"
+                                            variant="outline"
+                                            size="icon"
+                                            disabled={processing}
+                                            onClick={() =>
+                                                removePreview(photo.id, index)
+                                            }
+                                            aria-label={`Remove ${photo.file.name}`}
+                                            className="absolute top-2 right-2 size-11 rounded-full border-slate-300 bg-white/95 text-slate-800 shadow-sm hover:border-red-300 hover:bg-red-50 hover:text-red-700 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset dark:border-slate-500 dark:bg-slate-950/95 dark:text-white dark:hover:bg-red-950 dark:hover:text-red-200"
+                                        >
+                                            <X
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                    </div>
+                                    <div className="space-y-2 p-2">
+                                        <p
+                                            className="truncate text-xs text-slate-600 dark:text-slate-300"
+                                            title={photo.file.name}
+                                        >
+                                            {photo.file.name}
+                                        </p>
+                                        <label className="relative block">
+                                            <input
+                                                type="radio"
+                                                name="restaurant-cover-photo"
+                                                aria-label={`Cover photo for ${photo.file.name}`}
+                                                aria-describedby="restaurant-cover-help"
+                                                checked={isCover}
+                                                disabled={processing}
+                                                onChange={() =>
+                                                    onSelectCover(photo.id)
+                                                }
+                                                className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                                            />
+                                            <span
+                                                className={`pointer-events-none flex min-h-11 w-full items-center justify-center gap-1 rounded-lg border px-1 py-2 text-xs font-medium whitespace-nowrap peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-600 peer-focus-visible:ring-inset peer-disabled:opacity-50 ${isCover ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200' : 'border-slate-200 text-slate-700 peer-hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:peer-hover:bg-white/5'}`}
+                                            >
+                                                {isCover && (
+                                                    <Check
+                                                        className="size-3 shrink-0"
+                                                        aria-hidden="true"
+                                                    />
+                                                )}
+                                                {isCover
+                                                    ? 'Cover photo'
+                                                    : 'Set as cover'}
+                                            </span>
+                                        </label>
+                                    </div>
                                 </div>
-                            </div>
-                        ))}
-                    </div>
+                            );
+                        })}
+                    </fieldset>
                 )}
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400">

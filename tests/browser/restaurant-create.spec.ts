@@ -37,14 +37,14 @@ function payload(errors: Record<string, string> = {}) {
     };
 }
 
-async function mockCreate(page: Page) {
+async function mockCreate(page: Page, cuisineOptions = cuisines) {
     await page.route(`**${createUrl}`, async (route) => {
         const shell = await page.request.get('/login');
         expect(shell.ok()).toBe(true);
         const html = (await shell.text()).replace(
             /<body\b[^>]*>[\s\S]*<\/body>/,
             () =>
-                `<body class="font-sans antialiased"><script data-page="app" type="application/json">${JSON.stringify(payload()).replaceAll('<', '\\u003c')}</script><div id="app"></div></body>`,
+                `<body class="font-sans antialiased"><script data-page="app" type="application/json">${JSON.stringify({ ...payload(), props: { ...payload().props, cuisines: cuisineOptions } }).replaceAll('<', '\\u003c')}</script><div id="app"></div></body>`,
         );
         await route.fulfill({ contentType: 'text/html', body: html });
     });
@@ -88,6 +88,553 @@ const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/bH8AAAAASUVORK5CYII=',
     'base64',
 );
+
+async function syntheticPhotos(page: Page) {
+    const data = await page.evaluate(() =>
+        [
+            {
+                width: 720,
+                height: 240,
+                color: '#167a53',
+                name: 'restaurant-front.png',
+            },
+            {
+                width: 240,
+                height: 720,
+                color: '#b77925',
+                name: 'restaurant-interior.png',
+            },
+            {
+                width: 480,
+                height: 480,
+                color: '#24618a',
+                name: `restaurant-${'long-filename-'.repeat(10)}.png`,
+            },
+            {
+                width: 640,
+                height: 360,
+                color: '#724899',
+                name: 'restaurant-dining.png',
+            },
+            {
+                width: 360,
+                height: 640,
+                color: '#af4b45',
+                name: 'restaurant-entrance.png',
+            },
+        ].map(({ width, height, color, name }) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const context = canvas.getContext('2d');
+            if (!context)
+                throw new Error('Synthetic fixture canvas is unavailable.');
+            context.fillStyle = color;
+            context.fillRect(0, 0, width, height);
+            context.fillStyle = '#ffffff';
+            context.fillRect(width / 4, height / 4, width / 2, height / 2);
+            return { name, data: canvas.toDataURL('image/png').split(',')[1] };
+        }),
+    );
+    return data.map(({ name, data }) => ({
+        name,
+        mimeType: 'image/png',
+        buffer: Buffer.from(data, 'base64'),
+    }));
+}
+
+for (const theme of ['light', 'dark']) {
+    for (const width of [
+        320, 390, 640, 767, 768, 1023, 1024, 1279, 1280, 1440, 1920,
+    ]) {
+        test(`polished photo cards at ${width}px in ${theme} mode`, async ({
+            page,
+        }, testInfo) => {
+            await page.setViewportSize({ width, height: 900 });
+            await page.addInitScript(
+                (appearance) => localStorage.setItem('appearance', appearance),
+                theme,
+            );
+            await mockCreate(page);
+            const files = await syntheticPhotos(page);
+            const gallery = page.getByRole('region', {
+                name: 'Restaurant photos',
+            });
+            const picker = page.getByLabel('Choose restaurant photos');
+            await picker.setInputFiles(files.slice(0, 1));
+            await expect(
+                gallery.getByRole('radio', { checked: true }),
+            ).toHaveCount(1);
+            await expect(
+                gallery.getByText('Cover', { exact: true }),
+            ).toHaveCount(1);
+            await expect(
+                gallery.getByText('Cover photo', { exact: true }),
+            ).toHaveCount(1);
+            expect(
+                await gallery
+                    .getByText('Cover photo', { exact: true })
+                    .evaluate(
+                        (control) => control.scrollWidth <= control.clientWidth,
+                    ),
+            ).toBe(true);
+            await picker.setInputFiles(files.slice(1, 2));
+            await expect(
+                gallery.getByText('2 of 5 photos selected'),
+            ).toBeVisible();
+            await expect(
+                gallery.getByText('Set as cover', { exact: true }),
+            ).toHaveCount(1);
+            expect(
+                await gallery
+                    .getByText('Set as cover', { exact: true })
+                    .evaluate(
+                        (control) => control.scrollWidth <= control.clientWidth,
+                    ),
+            ).toBe(true);
+            for (const file of files.slice(0, 2)) {
+                const image = gallery.getByRole('img', {
+                    name: `Preview of ${file.name}`,
+                });
+                const remove = gallery.getByRole('button', {
+                    name: `Remove ${file.name}`,
+                    exact: true,
+                });
+                await remove.scrollIntoViewIfNeeded();
+                const imageBox = await image.boundingBox();
+                const removeBox = await remove.boundingBox();
+                expect(imageBox).not.toBeNull();
+                expect(removeBox).not.toBeNull();
+                if (imageBox && removeBox) {
+                    expect(removeBox.width).toBeGreaterThanOrEqual(44);
+                    expect(removeBox.height).toBeGreaterThanOrEqual(44);
+                    expect(removeBox.x).toBeGreaterThanOrEqual(imageBox.x);
+                    expect(removeBox.y).toBeGreaterThanOrEqual(imageBox.y);
+                    expect(
+                        imageBox.x +
+                            imageBox.width -
+                            removeBox.x -
+                            removeBox.width,
+                    ).toBeLessThanOrEqual(12);
+                    expect(removeBox.y - imageBox.y).toBeLessThanOrEqual(12);
+                    expect(removeBox.y + removeBox.height).toBeLessThanOrEqual(
+                        imageBox.y + imageBox.height,
+                    );
+                    expect(
+                        Math.abs(imageBox.width - imageBox.height),
+                    ).toBeLessThan(2);
+                }
+            }
+            const badgeBox = await gallery
+                .getByText('Cover', { exact: true })
+                .boundingBox();
+            const firstRemoveBox = await gallery
+                .getByRole('button', { name: `Remove ${files[0].name}` })
+                .boundingBox();
+            if (badgeBox && firstRemoveBox)
+                expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(
+                    firstRemoveBox.x,
+                );
+            const cover = gallery.getByRole('radio');
+            const order = await gallery
+                .getByRole('img')
+                .evaluateAll((images) =>
+                    images.map((image) => image.getAttribute('alt')),
+                );
+            const beforeCoverChange = await gallery
+                .getByRole('img')
+                .evaluateAll((images) =>
+                    images.map((image) => {
+                        const box = image.getBoundingClientRect();
+                        return [
+                            box.x + window.scrollX,
+                            box.y + window.scrollY,
+                            box.width,
+                            box.height,
+                        ];
+                    }),
+                );
+            await cover.nth(1).check();
+            await expect(cover.nth(1)).toBeChecked();
+            await expect(
+                gallery.getByText('Cover', { exact: true }),
+            ).toHaveCount(1);
+            expect(
+                await gallery
+                    .getByRole('img')
+                    .evaluateAll((images) =>
+                        images.map((image) => image.getAttribute('alt')),
+                    ),
+            ).toEqual(order);
+            expect(
+                await gallery.getByRole('img').evaluateAll((images) =>
+                    images.map((image) => {
+                        const box = image.getBoundingClientRect();
+                        return [
+                            box.x + window.scrollX,
+                            box.y + window.scrollY,
+                            box.width,
+                            box.height,
+                        ];
+                    }),
+                ),
+            ).toEqual(beforeCoverChange);
+            if (width === 390 || width === 1280) {
+                await gallery.scrollIntoViewIfNeeded();
+                await page.screenshot({
+                    path: testInfo.outputPath(
+                        `two-photos-${width}-${theme}-cover-changed.png`,
+                    ),
+                });
+            }
+            await picker.setInputFiles(files.slice(2));
+            await expect(gallery.getByRole('img')).toHaveCount(5);
+            await expect(
+                gallery.getByRole('radio', { checked: true }),
+            ).toHaveCount(1);
+            const fivePhotoGeometry = await gallery
+                .getByRole('img')
+                .evaluateAll((images) =>
+                    images.map((image) => {
+                        const box = image.getBoundingClientRect();
+                        return [
+                            box.x + window.scrollX,
+                            box.y + window.scrollY,
+                            box.width,
+                            box.height,
+                        ];
+                    }),
+                );
+            await gallery.getByRole('radio').nth(4).check();
+            expect(
+                await gallery.getByRole('img').evaluateAll((images) =>
+                    images.map((image) => {
+                        const box = image.getBoundingClientRect();
+                        return [
+                            box.x + window.scrollX,
+                            box.y + window.scrollY,
+                            box.width,
+                            box.height,
+                        ];
+                    }),
+                ),
+            ).toEqual(fivePhotoGeometry);
+            await gallery.getByRole('radio').nth(1).check();
+            for (const file of files) {
+                await expect(gallery.getByTitle(file.name)).toBeVisible();
+                await expect(
+                    gallery.getByRole('button', {
+                        name: `Remove ${file.name}`,
+                        exact: true,
+                    }),
+                ).toHaveCount(1);
+            }
+            expect(
+                await page.evaluate(
+                    () =>
+                        document.documentElement.scrollWidth <=
+                        window.innerWidth,
+                ),
+            ).toBe(true);
+            if (width === 320 || width === 1280) {
+                await gallery.scrollIntoViewIfNeeded();
+                await page.screenshot({
+                    path: testInfo.outputPath(
+                        `five-photos-${width}-${theme}.png`,
+                    ),
+                });
+                await page.evaluate(() => window.scrollTo(0, 0));
+                await page.screenshot({
+                    path: testInfo.outputPath(
+                        `five-photos-${width}-${theme}-full-page.png`,
+                    ),
+                    fullPage: true,
+                });
+            }
+            await gallery
+                .getByRole('button', { name: `Remove ${files[0].name}` })
+                .click();
+            await expect(gallery.getByRole('radio').first()).toBeChecked();
+            await gallery
+                .getByRole('button', { name: `Remove ${files[1].name}` })
+                .click();
+            await expect(gallery.getByRole('radio').first()).toBeChecked();
+            for (const file of files.slice(2))
+                await gallery
+                    .getByRole('button', { name: `Remove ${file.name}` })
+                    .click();
+            await expect(
+                gallery.getByText('0 of 5 photos selected'),
+            ).toBeVisible();
+            await expect(gallery.getByRole('radio')).toHaveCount(0);
+            await picker.setInputFiles(files.slice(0, 1));
+            await expect(
+                gallery.getByRole('radio', { checked: true }),
+            ).toHaveCount(1);
+            const save = page.getByRole('button', {
+                name: 'Save private draft',
+            });
+            await save.scrollIntoViewIfNeeded();
+            await page.evaluate(() =>
+                window.scrollTo(0, document.documentElement.scrollHeight),
+            );
+            expect(
+                await save.evaluate((button) => {
+                    const rect = button.getBoundingClientRect();
+                    return (
+                        document.elementFromPoint(
+                            rect.x + rect.width / 2,
+                            rect.y + rect.height / 2,
+                        ) === button
+                    );
+                }),
+            ).toBe(true);
+        });
+    }
+    for (const height of [900, 2000]) {
+        test(`workspace surface remains continuous at ${height}px height in ${theme} mode`, async ({
+            page,
+        }, testInfo) => {
+            await page.setViewportSize({ width: 1440, height });
+            await page.addInitScript(
+                (appearance) => localStorage.setItem('appearance', appearance),
+                theme,
+            );
+            const completeOptions = [
+                ...cuisines,
+                ...[
+                    'Thai',
+                    'Singaporean',
+                    'Vietnamese',
+                    'Middle Eastern',
+                    'Turkish',
+                    'Lebanese',
+                    'Arabian',
+                    'Indian',
+                    'Pakistani',
+                    'Bangladeshi',
+                    'Chinese',
+                    'Japanese',
+                    'Korean',
+                    'American',
+                    'Italian',
+                    'Western',
+                    'International',
+                    'Fusion',
+                ].map((name, index) => ({
+                    id: index + 7,
+                    name,
+                    slug: name.toLowerCase().replaceAll(' ', '-'),
+                })),
+            ];
+            await mockCreate(page, completeOptions);
+            await expect(
+                page.getByRole('heading', {
+                    name: 'Create restaurant',
+                    exact: true,
+                }),
+            ).toBeVisible();
+            await page.evaluate(() =>
+                window.scrollTo(0, document.documentElement.scrollHeight),
+            );
+            const measurements = await page
+                .getByRole('main')
+                .evaluate((main) => {
+                    const shell = main.parentElement?.parentElement;
+                    if (!shell) throw new Error('Admin shell was not found.');
+                    const rect = shell.getBoundingClientRect();
+                    let sampled = document.elementFromPoint(
+                        window.innerWidth - 20,
+                        window.innerHeight - 12,
+                    );
+                    let sampledBackground = '';
+                    while (sampled) {
+                        const color = getComputedStyle(sampled).backgroundColor;
+                        if (
+                            color !== 'rgba(0, 0, 0, 0)' &&
+                            color !== 'transparent'
+                        ) {
+                            sampledBackground = color;
+                            break;
+                        }
+                        sampled = sampled.parentElement;
+                    }
+                    return {
+                        hiddenInputContainingBlock:
+                            main
+                                .querySelector<HTMLInputElement>(
+                                    'input[type="checkbox"][aria-hidden="true"]',
+                                )
+                                ?.offsetParent?.getAttribute('aria-label') ??
+                            main.querySelector<HTMLInputElement>(
+                                'input[type="checkbox"][aria-hidden="true"]',
+                            )?.offsetParent?.tagName,
+                        shell: {
+                            top: rect.top,
+                            bottom: rect.bottom,
+                            height: rect.height,
+                            minHeight: getComputedStyle(shell).minHeight,
+                            background: getComputedStyle(shell).backgroundColor,
+                        },
+                        viewport: window.innerHeight,
+                        scrollY: window.scrollY,
+                        documentHeight: document.documentElement.scrollHeight,
+                        mainBottom: main.getBoundingClientRect().bottom,
+                        bodyBackground: getComputedStyle(document.body)
+                            .backgroundColor,
+                        sampledBackground,
+                    };
+                });
+            await testInfo.attach('workspace-measurements', {
+                body: JSON.stringify(measurements, null, 2),
+                contentType: 'application/json',
+            });
+            console.log(
+                `Workspace ${theme} ${height}: ${JSON.stringify(measurements)}`,
+            );
+            await page.screenshot({
+                path: testInfo.outputPath(`bottom-${theme}-${height}.png`),
+            });
+            expect(measurements.shell.bottom).toBeGreaterThanOrEqual(
+                height - 1,
+            );
+            expect(measurements.sampledBackground).toBe(
+                measurements.shell.background,
+            );
+            expect(
+                measurements.documentHeight - measurements.scrollY,
+            ).toBeLessThanOrEqual(height + 1);
+        });
+    }
+}
+
+test('photo removal and cover selection preserve keyboard focus and revoke preview URLs', async ({
+    page,
+}) => {
+    await mockCreate(page);
+    await page.evaluate(() => {
+        const original = URL.revokeObjectURL.bind(URL);
+        URL.revokeObjectURL = (url) => {
+            console.info(`revoked-preview:${url}`);
+            original(url);
+        };
+    });
+    const revoked: string[] = [];
+    let deletionRequests = 0;
+    page.on('request', (request) => {
+        if (request.method() === 'DELETE') deletionRequests++;
+    });
+    page.on('console', (message) => {
+        if (message.text().startsWith('revoked-preview:'))
+            revoked.push(message.text().slice('revoked-preview:'.length));
+    });
+    const files = await syntheticPhotos(page);
+    await page
+        .getByLabel('Choose restaurant photos')
+        .setInputFiles(files.slice(0, 2));
+    const gallery = page.getByRole('region', { name: 'Restaurant photos' });
+    const radios = gallery.getByRole('radio');
+    await radios.first().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(radios.nth(1)).toBeChecked();
+    await expect(radios.nth(1)).toBeFocused();
+    const removedUrl = await gallery
+        .getByRole('img')
+        .nth(1)
+        .getAttribute('src');
+    const removeSecond = gallery.getByRole('button', {
+        name: `Remove ${files[1].name}`,
+    });
+    await removeSecond.focus();
+    await page.keyboard.press('Enter');
+    await expect(
+        gallery.getByRole('button', { name: `Remove ${files[0].name}` }),
+    ).toBeFocused();
+    await expect(radios.first()).toBeChecked();
+    expect(revoked).toContain(removedUrl);
+    await page.keyboard.press('Space');
+    await expect(page.getByLabel('Choose restaurant photos')).toBeFocused();
+    await expect(radios).toHaveCount(0);
+    expect(revoked).toHaveLength(2);
+    await page
+        .getByLabel('Choose restaurant photos')
+        .setInputFiles(files.slice(0, 1));
+    const lastUrl = await gallery.getByRole('img').getAttribute('src');
+    // Keep the mock asset version consistent so navigation exercises React's
+    // unmount cleanup rather than the real server's asset-version hard reload.
+    await page.route('**/admin/restaurants', (route) =>
+        route.fulfill({
+            json: {
+                ...payload(),
+                component: 'auth/login',
+                url: '/login',
+                props: {
+                    errors: {},
+                    canResetPassword: false,
+                    name: 'HalalSpot',
+                    auth: { user: null, canSavePlaces: false },
+                },
+            },
+            headers: { 'X-Inertia': 'true' },
+        }),
+    );
+    await page.getByRole('link', { name: 'Cancel', exact: true }).click();
+    await expect(
+        page.getByRole('heading', { name: 'Log in to your account' }),
+    ).toBeVisible();
+    await expect.poll(() => revoked).toContain(lastUrl);
+    expect(revoked).toHaveLength(3);
+    expect(deletionRequests).toBe(0);
+});
+
+test('photo overlay and cover controls cannot mutate previews while saving', async ({
+    page,
+}) => {
+    await mockCreate(page);
+    await fillRequired(page);
+    const files = await syntheticPhotos(page);
+    await page
+        .getByLabel('Choose restaurant photos')
+        .setInputFiles(files.slice(0, 2));
+    const gallery = page.getByRole('region', { name: 'Restaurant photos' });
+    let release: (() => void) | undefined;
+    const pending = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await page.route('**/admin/restaurants', async (route) => {
+        await pending;
+        await route.fulfill({
+            json: payload({ name: 'Review the name.' }),
+            headers: { 'X-Inertia': 'true' },
+        });
+    });
+    await page.getByRole('button', { name: 'Save private draft' }).click();
+    try {
+        await expect(
+            page.getByRole('button', { name: 'Saving...' }),
+        ).toBeDisabled();
+        for (const control of await gallery.getByRole('radio').all())
+            await expect(control).toBeDisabled();
+        for (const control of await gallery
+            .getByRole('button', { name: /^Remove / })
+            .all())
+            await expect(control).toBeDisabled();
+        await gallery
+            .getByRole('radio')
+            .nth(1)
+            .evaluate((control: HTMLInputElement) => control.click());
+        await gallery
+            .getByRole('button', { name: `Remove ${files[0].name}` })
+            .evaluate((control: HTMLButtonElement) => control.click());
+        await expect(gallery.getByRole('img')).toHaveCount(2);
+        await expect(gallery.getByRole('radio').first()).toBeChecked();
+    } finally {
+        release?.();
+    }
+    await expect(
+        page.getByRole('button', { name: 'Save private draft' }),
+    ).toBeEnabled();
+});
 
 test('classification supports clear search limits removal and keyboard selection without defaults', async ({
     page,

@@ -222,9 +222,10 @@ export function RestaurantClassificationSection({
                     aria-invalid={Boolean(cuisineError)}
                 />
 
+                {/* Contain Radix's absolute hidden inputs within this scrollport. */}
                 <div
                     aria-label="Cuisine options"
-                    className="max-h-48 overflow-y-auto overscroll-contain rounded-xl border border-input p-1"
+                    className="relative max-h-48 overflow-y-auto overscroll-contain rounded-xl border border-input p-1"
                 >
                     {matches.length === 0 && (
                         <p
