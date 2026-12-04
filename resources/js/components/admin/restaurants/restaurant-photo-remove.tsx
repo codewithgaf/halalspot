@@ -1,5 +1,8 @@
 import { router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { photoRemoveButtonStyles } from './restaurant-photo-card';
 
 type Props = {
     restaurantId: number;
@@ -65,26 +68,54 @@ export function RestaurantPhotoRemove({
 
     return (
         <>
-            <button
+            <Button
                 type="button"
+                variant="outline"
+                size="icon"
+                aria-label={`Remove photo ${position}`}
+                aria-haspopup="dialog"
                 disabled={disabled || deleting}
                 onClick={() => {
                     if (disabled || pending.current) return;
                     setError('');
                     dialogRef.current?.showModal();
                 }}
-                className="min-h-11 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-500/30 dark:text-red-400"
+                className={photoRemoveButtonStyles}
             >
-                Remove photo {position}
-            </button>
+                <X className="size-4" aria-hidden="true" />
+            </Button>
 
             <dialog
                 ref={dialogRef}
                 aria-labelledby={`remove-photo-title-${photoId}`}
+                aria-describedby={`remove-photo-description-${photoId}`}
                 onCancel={(event) => {
-                    if (deleting) event.preventDefault();
+                    if (pending.current) event.preventDefault();
                 }}
-                className="w-[min(92vw,28rem)] rounded-2xl bg-white p-6 text-slate-900 shadow-xl backdrop:bg-black/60 dark:bg-[#17241f] dark:text-white"
+                onKeyDown={(event) => {
+                    if (event.key !== 'Tab') return;
+                    const controls =
+                        event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                            'button:not(:disabled)',
+                        );
+                    if (controls.length === 0) {
+                        event.preventDefault();
+                        return;
+                    }
+                    const first = controls[0];
+                    const last = controls[controls.length - 1];
+                    if (event.shiftKey && document.activeElement === first) {
+                        event.preventDefault();
+                        last.focus();
+                    } else if (
+                        !event.shiftKey &&
+                        document.activeElement === last
+                    ) {
+                        event.preventDefault();
+                        first.focus();
+                    }
+                }}
+                className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[min(92vw,28rem)] overflow-y-auto rounded-2xl bg-white p-6 text-slate-900 shadow-xl backdrop:bg-black/60 dark:bg-[#17241f] dark:text-white"
             >
                 <h2
                     id={`remove-photo-title-${photoId}`}
@@ -93,7 +124,10 @@ export function RestaurantPhotoRemove({
                     Remove restaurant photo?
                 </h2>
 
-                <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+                <p
+                    id={`remove-photo-description-${photoId}`}
+                    className="mt-3 text-sm text-slate-600 dark:text-slate-300"
+                >
                     This photo will be permanently removed. This action cannot
                     be undone.
                 </p>
@@ -108,7 +142,9 @@ export function RestaurantPhotoRemove({
                     <button
                         type="button"
                         disabled={deleting}
-                        onClick={() => dialogRef.current?.close()}
+                        onClick={() => {
+                            if (!pending.current) dialogRef.current?.close();
+                        }}
                         className="min-h-11 rounded-lg border px-4 py-2"
                     >
                         Cancel

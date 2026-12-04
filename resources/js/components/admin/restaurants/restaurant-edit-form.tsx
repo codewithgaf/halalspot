@@ -9,6 +9,11 @@ import {
 } from './restaurant-classification-section';
 import { RestaurantPhotoUpload } from './restaurant-photo-upload';
 import { RestaurantPhotoRemove } from './restaurant-photo-remove';
+import {
+    RestaurantPhotoCard,
+    RestaurantPhotoCoverLabel,
+    photoCoverControlStyles,
+} from './restaurant-photo-card';
 
 export type RestaurantPhoto = {
     id: number;
@@ -356,41 +361,14 @@ export function RestaurantEditForm({
                     ) : (
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                             {restaurant.photos.map((photo) => (
-                                <figure
+                                <RestaurantPhotoCard
                                     key={photo.id}
-                                    className="overflow-hidden rounded-xl border border-slate-200 dark:border-white/15"
-                                >
-                                    <img
-                                        src={photo.url}
-                                        alt={`Restaurant photo ${photo.position}`}
-                                        loading="lazy"
-                                        className="aspect-square w-full object-cover"
-                                    />
-
-                                    <figcaption className="p-3 text-xs font-semibold">
-                                        {photo.is_cover
-                                            ? 'Cover photo'
-                                            : `Photo ${photo.position}`}
-                                    </figcaption>
-                                    {!photo.is_cover && (
-                                        <div className="px-3 pb-3">
-                                            <button
-                                                type="button"
-                                                aria-label={`Set photo ${photo.position} as cover`}
-                                                disabled={busy}
-                                                onClick={() =>
-                                                    setCover(photo.id)
-                                                }
-                                                className="min-h-11 w-full rounded-lg border border-emerald-600 px-3 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
-                                            >
-                                                {coverUpdatingId === photo.id
-                                                    ? 'Updating cover...'
-                                                    : 'Set as cover'}
-                                            </button>
-                                        </div>
-                                    )}
-                                    {/* Remove must be outside the cover button. */}
-                                    <div className="px-3 pb-3">
+                                    src={photo.url}
+                                    alt={`Restaurant photo ${photo.position}`}
+                                    loading="lazy"
+                                    caption={`Photo ${photo.position}`}
+                                    isCover={photo.is_cover}
+                                    removalControl={
                                         <RestaurantPhotoRemove
                                             restaurantId={restaurant.id}
                                             photoId={photo.id}
@@ -402,8 +380,42 @@ export function RestaurantEditForm({
                                                 focusPhotoPending.current = true;
                                             }}
                                         />
-                                    </div>
-                                </figure>
+                                    }
+                                    coverControl={
+                                        photo.is_cover ? (
+                                            <span
+                                                className={photoCoverControlStyles(
+                                                    true,
+                                                )}
+                                            >
+                                                <RestaurantPhotoCoverLabel
+                                                    isCover
+                                                />
+                                            </span>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                aria-label={`Set photo ${photo.position} as cover`}
+                                                disabled={busy}
+                                                onClick={() =>
+                                                    setCover(photo.id)
+                                                }
+                                                className={photoCoverControlStyles(
+                                                    false,
+                                                )}
+                                            >
+                                                {coverUpdatingId ===
+                                                photo.id ? (
+                                                    'Updating...'
+                                                ) : (
+                                                    <RestaurantPhotoCoverLabel
+                                                        isCover={false}
+                                                    />
+                                                )}
+                                            </button>
+                                        )
+                                    }
+                                />
                             ))}
                         </div>
                     )}

@@ -124,6 +124,7 @@ export function RestaurantClassificationSection({
                     aria-describedby={
                         [
                             categoryError ? 'category-error' : null,
+                            inactiveCategory ? 'category-inactive' : null,
                             categoryUnavailable ? 'category-unavailable' : null,
                         ]
                             .filter(Boolean)
@@ -149,7 +150,10 @@ export function RestaurantClassificationSection({
                     ))}
                 </select>
                 {inactiveCategory && (
-                    <p className="text-sm text-slate-600 dark:text-slate-400">
+                    <p
+                        id="category-inactive"
+                        className="text-sm text-slate-600 dark:text-slate-400"
+                    >
                         This saved category is inactive. You may keep it, clear
                         it or replace it. Once replaced, it cannot be selected
                         again.
