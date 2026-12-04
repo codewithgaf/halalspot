@@ -65,6 +65,19 @@ it('creates unclassified drafts lazily', function (array $classification) {
     expect(RestaurantDetail::count())->toBe(0);
 })->with([[[]], [['restaurant_category_id' => null, 'cuisine_ids' => []]]]);
 
+it('accepts string integer identifiers sent by multipart clients', function () {
+    authenticateClassificationAdmin();
+    $this->post('/admin/restaurants', [
+        'name' => 'Multipart classifications', 'city' => 'Iligan City',
+        'restaurant_category_id' => (string) $this->category->id,
+        'cuisine_ids' => [(string) $this->cuisines[0]->id],
+        'cuisine_ids_present' => '1',
+    ])->assertRedirect('/admin/restaurants');
+    $detail = Place::where('slug', 'multipart-classifications')->firstOrFail()->restaurantDetail;
+    expect($detail->category->is($this->category))->toBeTrue()
+        ->and($detail->cuisines->modelKeys())->toBe([$this->cuisines[0]->id]);
+});
+
 it('replaces classifications and preserves protected lifecycle values on updates', function () {
     authenticateClassificationAdmin();
     assignExistingClassification($this->draft, $this->category, $this->cuisines[0]);
@@ -115,6 +128,10 @@ it('rejects malformed classification payloads on create and update', function (a
     $this->assertDatabaseCount('places', 1);
     $this->assertDatabaseCount('restaurant_details', 0);
 })->with([
+    [['restaurant_category_id' => true], 'restaurant_category_id'],
+    [['restaurant_category_id' => 1.0], 'restaurant_category_id'],
+    [['cuisine_ids' => [true]], 'cuisine_ids.0'],
+    [['cuisine_ids' => [1.0]], 'cuisine_ids.0'],
     [['restaurant_category_id' => 'arbitrary'], 'restaurant_category_id'],
     [['restaurant_category_id' => 999999], 'restaurant_category_id'],
     [['restaurant_category_id' => []], 'restaurant_category_id'],

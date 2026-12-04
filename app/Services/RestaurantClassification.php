@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Cuisine;
 use App\Models\Place;
 use App\Models\RestaurantCategory;
+use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -20,17 +21,24 @@ class RestaurantClassification
         $detail = $place === null ? null : $place->restaurantDetail()->first();
         $currentCuisines = $detail?->cuisines()->pluck('cuisines.id')->all() ?? [];
         $currentCategory = $detail?->restaurant_category_id;
+        $identifierType = static function (string $attribute, mixed $value, Closure $fail): void {
+            // Multipart IDs are strings; JSON booleans and floats must not be
+            // coerced to integer IDs by Laravel's permissive integer rule.
+            if (! is_int($value) && ! is_string($value)) {
+                $fail('The :attribute field must be an integer identifier.');
+            }
+        };
 
         return [
             'restaurant_category_id' => [
-                'sometimes', 'nullable', 'integer',
+                'sometimes', 'nullable', 'integer', $identifierType,
                 Rule::exists('restaurant_categories', 'id')->where(fn (Builder $query) => $query->where(
                     fn (Builder $eligible) => $eligible->where('is_active', true)->orWhereIn('id', $currentCategory === null ? [] : [$currentCategory])
                 )),
             ],
             'cuisine_ids' => ['sometimes', 'array', 'list', 'max:5'],
             'cuisine_ids.*' => [
-                'required', 'integer', 'distinct',
+                'required', 'integer', 'distinct', $identifierType,
                 Rule::exists('cuisines', 'id')->where(fn (Builder $query) => $query->where(
                     fn (Builder $eligible) => $eligible->where('is_active', true)->orWhereIn('id', $currentCuisines)
                 )),
