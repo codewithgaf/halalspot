@@ -247,3 +247,22 @@ it('enforces backend authorization with classification payloads', function (stri
     }
     $this->assertDatabaseCount('restaurant_details', 0);
 })->with(['guest', 'user', 'admin-without-mfa', 'mfa-admin'])->with([false, true]);
+
+it('preserves another administrators classifications when a stale editor omits them and replaces only explicit sets', function () {
+    authenticateClassificationAdmin();
+    assignExistingClassification($this->draft, $this->category, $this->cuisines[0]);
+    $url = '/admin/restaurants/'.$this->draft->id;
+    $original = $this->draft->fresh()->only(['id', 'slug', 'city', 'province', 'latitude', 'longitude', 'place_type', 'publication_status', 'published_at']);
+    // A stale editor was opened before a separate administrator's explicit update.
+    $this->get($url.'/edit')->assertOk();
+    $replacement = RestaurantCategory::where('slug', 'fast-food')->firstOrFail();
+    $this->patchJson($url, ['name' => 'Another administrator', 'restaurant_category_id' => $replacement->id, 'cuisine_ids' => [$this->cuisines[1]->id]])->assertRedirect();
+    $this->patchJson($url, ['name' => 'Stale text-only edit', 'description' => 'Unsaved description', 'address' => 'Updated address'])->assertRedirect();
+    $place = $this->draft->fresh();
+    expect($place->only(array_keys($original)))->toBe($original)
+        ->and($place->restaurantDetail->restaurant_category_id)->toBe($replacement->id)
+        ->and($place->restaurantDetail->cuisines->modelKeys())->toBe([$this->cuisines[1]->id]);
+    // A later explicit set replaces the previous set; there is no version check.
+    $this->patchJson($url, ['name' => 'Explicit replacement', 'cuisine_ids' => [$this->cuisines[2]->id]])->assertRedirect();
+    expect($this->draft->fresh()->restaurantDetail->cuisines->modelKeys())->toBe([$this->cuisines[2]->id]);
+});

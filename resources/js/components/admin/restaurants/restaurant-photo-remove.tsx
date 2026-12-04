@@ -5,33 +5,60 @@ type Props = {
     restaurantId: number;
     photoId: number;
     position: number;
+    disabled?: boolean;
+    onMutationStart?: () => boolean;
+    onMutationFinish?: () => void;
+    onRemoved?: () => void;
 };
 
 export function RestaurantPhotoRemove({
     restaurantId,
     photoId,
     position,
+    disabled = false,
+    onMutationStart,
+    onMutationFinish,
+    onRemoved,
 }: Props) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState('');
+    const pending = useRef(false);
 
     function confirmRemoval() {
-        if (deleting) return;
+        if (disabled || pending.current) return;
+        if (onMutationStart && !onMutationStart()) return;
+        pending.current = true;
 
         setDeleting(true);
         setError('');
 
         router.delete(`/admin/restaurants/${restaurantId}/photos/${photoId}`, {
             preserveScroll: true,
+            preserveState: true,
             onSuccess: () => {
                 dialogRef.current?.close();
+                onRemoved?.();
             },
             onError: () => {
                 setError('Unable to remove photo. Please try again.');
             },
+            onHttpException: () => {
+                setError(
+                    'Unable to remove photo. Return to the directory if this draft is no longer editable.',
+                );
+                return false;
+            },
+            onNetworkError: () => {
+                setError(
+                    'Connection interrupted. Please try removing the photo again.',
+                );
+                return false;
+            },
             onFinish: () => {
+                pending.current = false;
                 setDeleting(false);
+                onMutationFinish?.();
             },
         });
     }
@@ -40,7 +67,9 @@ export function RestaurantPhotoRemove({
         <>
             <button
                 type="button"
+                disabled={disabled || deleting}
                 onClick={() => {
+                    if (disabled || pending.current) return;
                     setError('');
                     dialogRef.current?.showModal();
                 }}

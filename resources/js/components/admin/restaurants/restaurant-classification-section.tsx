@@ -11,6 +11,10 @@ export type ClassificationOption = {
     slug: string;
 };
 
+export type PersistedClassification = ClassificationOption & {
+    is_active: boolean;
+};
+
 type Props = {
     cuisines: ClassificationOption[];
     categories: ClassificationOption[];
@@ -18,6 +22,8 @@ type Props = {
     cuisineIds: number[];
     categoryError?: string;
     cuisineError?: string;
+    retainedCategory?: PersistedClassification | null;
+    retainedCuisines?: PersistedClassification[];
     onCategoryChange: (id: number | null) => void;
     onCuisinesChange: (ids: number[]) => void;
 };
@@ -29,6 +35,8 @@ export function RestaurantClassificationSection({
     cuisineIds,
     categoryError,
     cuisineError,
+    retainedCategory,
+    retainedCuisines = [],
     onCategoryChange,
     onCuisinesChange,
 }: Props) {
@@ -38,16 +46,29 @@ export function RestaurantClassificationSection({
         cuisine.name.toLowerCase().includes(query.trim().toLowerCase()),
     );
     const atLimit = cuisineIds.length >= 5;
+    const inactiveCategory =
+        retainedCategory?.id === categoryId && !retainedCategory.is_active
+            ? retainedCategory
+            : null;
     const categoryUnavailable =
         categoryId !== null &&
-        !categories.some((option) => option.id === categoryId);
+        !categories.some((option) => option.id === categoryId) &&
+        !inactiveCategory;
     const hasUnavailableCuisines = cuisineIds.some(
-        (id) => !cuisines.some((option) => option.id === id),
+        (id) =>
+            !cuisines.some((option) => option.id === id) &&
+            !retainedCuisines.some(
+                (option) => option.id === id && !option.is_active,
+            ),
+    );
+    const hasInactiveCuisines = retainedCuisines.some(
+        (option) => !option.is_active && cuisineIds.includes(option.id),
     );
     const cuisineDescription = [
         'cuisine-count',
         cuisineError ? 'cuisines-error' : null,
         hasUnavailableCuisines ? 'cuisines-unavailable' : null,
+        hasInactiveCuisines ? 'cuisines-inactive' : null,
     ]
         .filter(Boolean)
         .join(' ');
@@ -111,6 +132,11 @@ export function RestaurantClassificationSection({
                     className="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-emerald-500 dark:border-slate-500 dark:bg-[#12251d]"
                 >
                     <option value="">Unclassified</option>
+                    {inactiveCategory && (
+                        <option value={inactiveCategory.id}>
+                            {inactiveCategory.name} (Inactive)
+                        </option>
+                    )}
                     {categoryUnavailable && (
                         <option value={categoryId ?? ''} disabled>
                             Unavailable category (ID {categoryId})
@@ -122,6 +148,13 @@ export function RestaurantClassificationSection({
                         </option>
                     ))}
                 </select>
+                {inactiveCategory && (
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
+                        This saved category is inactive. You may keep it, clear
+                        it or replace it. Once replaced, it cannot be selected
+                        again.
+                    </p>
+                )}
                 {categoryUnavailable && (
                     <p
                         id="category-unavailable"
@@ -170,6 +203,15 @@ export function RestaurantClassificationSection({
                         them before saving.
                     </p>
                 )}
+                {hasInactiveCuisines && (
+                    <p
+                        id="cuisines-inactive"
+                        className="text-sm text-slate-600 dark:text-slate-400"
+                    >
+                        Saved inactive cuisines may be kept or removed. Removed
+                        inactive cuisines cannot be selected again.
+                    </p>
+                )}
 
                 {cuisineIds.length > 0 && (
                     <ul
@@ -177,9 +219,16 @@ export function RestaurantClassificationSection({
                         className="flex flex-wrap gap-2"
                     >
                         {cuisineIds.map((id) => {
-                            const cuisine = cuisines.find(
-                                (option) => option.id === id,
-                            );
+                            const cuisine =
+                                cuisines.find((option) => option.id === id) ??
+                                retainedCuisines.find(
+                                    (option) =>
+                                        option.id === id && !option.is_active,
+                                );
+                            const inactive =
+                                cuisine &&
+                                'is_active' in cuisine &&
+                                !cuisine.is_active;
                             return (
                                 <li key={id} className="max-w-full min-w-0">
                                     <Button
@@ -198,6 +247,11 @@ export function RestaurantClassificationSection({
                                     >
                                         {cuisine?.name ??
                                             `Unavailable cuisine (ID ${id})`}
+                                        {inactive && (
+                                            <span className="text-xs">
+                                                (Inactive)
+                                            </span>
+                                        )}
                                         <X
                                             className="size-4"
                                             aria-hidden="true"
