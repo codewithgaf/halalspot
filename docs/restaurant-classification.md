@@ -45,3 +45,13 @@ Explicit cuisine updates use full-set replacement. The last successful explicit 
 ## Deferred scope
 
 Menu galleries, public cuisine/category filters, public menu delivery, maps, the full Edit redesign and geographic eligibility implementation remain future milestones. Public discovery and future menu delivery must enforce the approved Iligan City eligibility rules before any expansion of availability.
+
+## Create UI responsibilities
+
+`CreateRestaurant` owns page metadata/header and passes typed reference options into `RestaurantCreateForm`. The form owns the existing Inertia state, location selection, photo objects/cover selection, temporary URL lifecycle, processing guard, submission and post-render error focus. `RestaurantClassificationSection` owns only local cuisine search and renders a native category select, existing shadcn checkbox/input/button primitives, selection counts and removable chips. `RestaurantPhotosSection` renders the upload surface, associated errors, previews and cover/removal controls using parent-owned state.
+
+There is one form and one set of interactive fields. CSS stacks sections below `xl`; from `xl`, classification and location span rows to balance the two columns. DOM/keyboard order stays details, classification, location, photos, actions. The existing admin header, desktop sidebar, mobile navigation and layout spacing remain unchanged. The shared locality component accepts optional help/placeholder props with unchanged profile defaults and explicit error/help associations.
+
+No category or cuisine is selected automatically. Search is local to the supplied taxonomy. Removing a chip returns focus to search. A disabled fieldset and a synchronous in-flight guard prevent repeated submissions; errors retain values and photo previews. Per-visit Inertia network/HTTP handlers show safe retry messages without displaying raw exception responses. File previews use object URLs that are revoked on removal/unmount. Indexed photo errors are cleared when the selection changes.
+
+The original Create UI had no coordinate inputs; its locality/address behavior and the backend's existing paired-coordinate support are preserved. No map provider was added. Menu help explicitly describes a future update, because menu management is not available yet. Global unsaved-navigation interception is deferred; leaving/reloading the page can discard unsaved values and require file reselection. The existing Edit UI intentionally has no new classification controls in this milestone; backend edit contracts and mutation support are ready for UI.2F.3.

@@ -1,17 +1,24 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, LockKeyhole } from 'lucide-react';
 import { RestaurantCreateForm } from '@/components/admin/restaurants/restaurant-create-form';
+import type { ClassificationOption } from '@/components/admin/restaurants/restaurant-classification-section';
 
 type CreateRestaurantProps = {
     provinces: string[];
+    cuisines: ClassificationOption[];
+    restaurantCategories: ClassificationOption[];
 };
 
-export default function CreateRestaurant({ provinces }: CreateRestaurantProps) {
+export default function CreateRestaurant({
+    provinces,
+    cuisines,
+    restaurantCategories,
+}: CreateRestaurantProps) {
     return (
         <>
             <Head title="Admin · Create Restaurant" />
 
-            <div className="w-full space-y-6">
+            <div className="mx-auto w-full max-w-6xl space-y-6">
                 <header className="space-y-2">
                     <Link
                         href="/admin/restaurants"
@@ -26,30 +33,31 @@ export default function CreateRestaurant({ provinces }: CreateRestaurantProps) {
                             Administration / Restaurants
                         </p>
 
-                        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-                            Create restaurant
-                        </h1>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+                                Create restaurant
+                            </h1>
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                                <LockKeyhole
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                />
+                                Private draft
+                            </span>
+                        </div>
 
                         <p className="text-sm text-slate-500 dark:text-slate-400">
-                            Add a new restaurant to HalalSpot.
+                            Add restaurant details, classification and photos.
+                            Save your progress as a private draft.
                         </p>
                     </div>
                 </header>
 
-                <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10">
-                    <LockKeyhole
-                        className="mt-0.5 size-5 shrink-0 text-emerald-700 dark:text-emerald-400"
-                        aria-hidden="true"
-                    />
-
-                    <p className="text-sm text-emerald-950 dark:text-emerald-100">
-                        New restaurants are saved as private drafts and will not
-                        appear in public discovery until published. Halal
-                        certification is managed separately.
-                    </p>
-                </div>
-
-                <RestaurantCreateForm provinces={provinces} />
+                <RestaurantCreateForm
+                    provinces={provinces}
+                    cuisines={cuisines}
+                    categories={restaurantCategories}
+                />
             </div>
         </>
     );
