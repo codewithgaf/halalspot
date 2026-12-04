@@ -115,7 +115,9 @@ export function RestaurantPhotoRemove({
                         first.focus();
                     }
                 }}
-                className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[min(92vw,28rem)] overflow-y-auto rounded-2xl bg-white p-6 text-slate-900 shadow-xl backdrop:bg-black/60 dark:bg-[#17241f] dark:text-white"
+                // Auto margins center within the layout viewport, excluding a
+                // classic scrollbar gutter. Anchor to viewport units instead.
+                className="fixed inset-auto top-[50dvh] left-[50vw] m-0 max-h-[calc(100dvh-2rem)] w-[min(92vw,28rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 text-slate-900 shadow-xl backdrop:bg-black/60 dark:bg-[#17241f] dark:text-white"
             >
                 <h2
                     id={`remove-photo-title-${photoId}`}

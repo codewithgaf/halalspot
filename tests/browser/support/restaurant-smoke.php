@@ -62,6 +62,24 @@ if ($action === 'otp') {
         RestaurantCategory::where('slug', $categorySlug)->update(['is_active' => $previous['category_active']]);
         Cuisine::where('slug', $cuisineSlug)->update(['is_active' => $previous['cuisine_active']]);
     });
+} elseif ($action === 'modal-fixture') {
+    // Metadata only: no access to the shared development media disk.
+    $place = DB::transaction(function (): Place {
+        $place = Place::firstOrCreate(['slug' => 'e2e-modal-position'], [
+            'name' => 'E2E Modal Position Restaurant', 'city' => 'City of Iligan',
+            'description' => str_repeat('Dedicated modal positioning fixture. ', 20),
+            'address' => 'Fictional browser test address',
+        ]);
+        for ($position = 1; $position <= 5; $position++) {
+            $place->photos()->firstOrCreate(['position' => $position], [
+                'path' => 'restaurant-photos/'.$place->id.'/modal-fixture-'.$position.'.png',
+                'is_cover' => $position === 1,
+            ]);
+        }
+
+        return $place;
+    });
+    echo $place->id;
 } elseif ($action === 'edit-fixture') {
     // Dedicated draft, no shared media and no changes to the founder's account.
     DB::transaction(function (): void {

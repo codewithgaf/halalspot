@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
-test.use({ permissions: ['local-network-access'] });
+// Retain native desktop scrollbar gutters, as in the founder's browser.
+test.use({
+    permissions: ['local-network-access'],
+    launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] },
+});
 const url = '/admin/restaurants/42/edit';
 const cuisines = [
     'Maranao',
