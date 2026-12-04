@@ -6,10 +6,11 @@ AGENTS.md, and no feature upstream. After fetching origin, main still matched
 `ced65cf938d12ca2a2b2afa2a14047ac8239eb22`; the feature was three commits ahead
 and zero behind.
 
-The supplied assignment ended mid-sentence at “Do not invent original filenames
-for” in section 6. The remainder was requested. This implementation covers the
-11 explicit founder-approved refinements and the requirements present in the
-received sections; additional instructions remain pending.
+The original supplied assignment ended mid-sentence in section 6. The founder
+subsequently supplied the authoritative EDP-01–33 definitions in the R04 Final
+Acceptance Traceability assignment. All 33 are reconciled below; the missing
+definitions/truncated-assignment blocker is removed. Evidence gaps and founder
+manual acceptance remain distinct and are not reported as passed.
 
 ## Final outstanding findings — after 74f448c
 
@@ -60,15 +61,21 @@ assert the mandatory GET check, preserving their original gallery, cover, form
 state, count and focus assertions. The accepted viewport positioning and native
 keyboard behavior were not reimplemented or replaced.
 
-### R04 — EDP traceability source still required
+### R04 — acceptance traceability reconciled
 
-The received P01 attachment ends in section 6 and contains no EDP-01–33 criteria.
-Repository and supplied-attachment searches found no numbered EDP list. The exact
-criteria were requested before implementation and remain pending. The existing
-11-item approved-scope table and EDT-01–24 matrix are different lists; neither is
-being relabelled or expanded into invented EDP identifiers. The truncated-assignment
-blocker remains until all 33 supplied requirements can be reconciled. R04 is not
-reported complete, and no founder manual acceptance is claimed.
+The documentation-only audit starts from clean
+`c382b6e4e99282224721ffc9dc98a8d481b16d44` on the existing branch. The supplied
+33 original criteria are mapped in the [EDP matrix](#edp-01–33-acceptance-traceability).
+Thirty have adequate automated evidence for their stated behavior; EDP-01,
+EDP-12 and EDP-26 require additional evidence described below. This is an evidence
+audit, not a new implementation or a claim of founder acceptance. The separate
+[EDT-01–24 matrix](restaurant-edit-acceptance.md#acceptance-traceability) is unchanged.
+
+Application source, tests and the accepted corrections are unchanged. The full
+suite results below belong to implementation commit `99c7ac2`, verified against
+existing execution logs; no application tests were rerun for this audit.
+Documentation formatting, criterion reconciliation and Git diff checks are the
+only new verification. R05 real persisted-media founder acceptance stays pending.
 
 ### New evidence and results
 
@@ -95,7 +102,7 @@ Updated light/dark 390px and 1280px screenshots:
 tests run unchanged; their new captures use the `final` phase so prior R06
 before/after evidence is retained.
 
-Current full verification (all completed with exit code 0):
+Latest implementation verification at `99c7ac2` (historical executions, all exit code 0):
 
 | Gate                                                                   | Actual result                                                                                             | Evidence                                                        |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -116,17 +123,17 @@ authenticated regression test, application backend, schema, auth, storage,
 dependencies and global layout are unchanged from 74f448c; the native viewport
 positioning class list is identical.
 
-| Outstanding finding     | Status                                         | Traceability                                                                                                           |
-| ----------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| R01 modal icon          | Implemented; automated checks pass             | Three icon/consequence cases and updated modal screenshots                                                             |
-| R02 contextual warnings | Implemented; automated and backend checks pass | Cover/non-cover/final dialog descriptions; actual fallback feature tests                                               |
-| R03 uncertain deletion  | Implemented; automated checks pass             | Four pre/post-commit outcomes, two failed-refresh modes, existing updated retry cases, frozen-baseline PATCH assertion |
-| R04 EDP-01–33 matrix    | Pending exact criterion definitions            | `documentation-gap.json`; criteria requested; truncated-assignment blocker retained                                    |
+| Outstanding finding     | Status                                         | Traceability                                                                                                                 |
+| ----------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| R01 modal icon          | Implemented; automated checks pass             | Three icon/consequence cases and updated modal screenshots                                                                   |
+| R02 contextual warnings | Implemented; automated and backend checks pass | Cover/non-cover/final dialog descriptions; actual fallback feature tests                                                     |
+| R03 uncertain deletion  | Implemented; automated checks pass             | Four pre/post-commit outcomes, two failed-refresh modes, existing updated retry cases, frozen-baseline PATCH assertion       |
+| R04 EDP-01–33 matrix    | Complete documentation audit; 33/33 reconciled | Original definitions supplied; 30 adequately automated, 3 evidence limitations recorded; missing-definitions blocker removed |
 
-Real persisted-media manual acceptance remains pending. This is a local engineering
-handoff of R01–R03 and an explicit R04 input gap, not a claim that all 33 EDP
-requirements or all four findings are complete. Nothing was pushed, merged or
-deployed; UI.2F.4 was not started.
+Real persisted-media manual acceptance remains pending. R01–R03 implementation
+and R04 documentation reconciliation are complete at their stated review scope;
+this does not close the additional evidence or founder acceptance items. Nothing
+was pushed, merged or deployed; UI.2F.4 was not started.
 
 ## P01-R06 — authenticated runtime modal reconciliation
 
@@ -375,6 +382,133 @@ focused gallery captures; its 22 photo matrix cases passed again
 | 10. EDT-R02 association            | Retention help plus server error accessible description; focus and removal of stale association         |
 | 11. EDT-R04 restoration            | Real workflow snapshots plus inactive/mixed/active cleanup and simulated-failure regression             |
 
+## EDP-01–33 acceptance traceability
+
+Authoritative input: the founder's **HalalSpot UI.2F.3-P01 — R04 Final Acceptance
+Traceability** assignment, supplied after `c382b6e`. Criterion wording below is
+verbatim. All 33 definitions are reconciled: **30 have adequate automated evidence;
+3 require additional evidence (EDP-01, EDP-12, EDP-26)**. No functional defect was
+established by this audit, and no implementation/test change was made in this
+documentation reconciliation. A green suite alone is not criterion evidence.
+
+**Evidence types:** T1–T3, T5–T11 and T15 use real React/AdminLayout with mocked
+Inertia responses and synthetic thumbnails; they do not prove real persisted-media
+browser behavior. T4, T17 and T18 complete real password/MFA and Laravel page requests
+in the guarded isolated SQLite database. T4 uses persisted metadata and synthetic
+thumbnail bytes, with no photo mutation. T12–T14 execute real backend/controller
+persistence using fake storage. T16 exercises the real guarded CLI fixture helper.
+Source inspection is supporting evidence, not an execution or founder acceptance.
+
+Artifact prefixes are absolute local handoff directories: **F** =
+`/tmp/halalspot-ui2f3-p01-final-evidence/` (latest implementation logs/captures),
+**P** = `/tmp/halalspot-ui2f3-p01-evidence/` (initial photo presentation captures).
+`{width}` and `{theme}` denote the recorded matrix filenames. All F execution
+results belong to implementation commit `99c7ac291a51997632aef5fa764c684fddaf94c4`;
+older P captures are identified as presentation evidence, not newly executed tests.
+The R04 audit artifact is `/tmp/halalspot-ui2f3-p01-r04-evidence/audit.json`.
+
+### Specific source references
+
+- **S1:** [restaurant-photo-card.tsx](../resources/js/components/admin/restaurants/restaurant-photo-card.tsx): `RestaurantPhotoCard`, `RestaurantPhotoCoverLabel`, shared removal/cover styles.
+- **S2:** [restaurant-photos-section.tsx](../resources/js/components/admin/restaurants/restaurant-photos-section.tsx): Create preview composition and parent-owned file/radio callbacks.
+- **S3:** [restaurant-edit-form.tsx](../resources/js/components/admin/restaurants/restaurant-edit-form.tsx): persisted gallery, cover PATCH, frozen baseline, unsaved form and operation/focus coordination.
+- **S4:** [restaurant-photo-remove.tsx](../resources/js/components/admin/restaurants/restaurant-photo-remove.tsx): native dialog, opening/closing, confirmation, uncertainty reconciliation, accessible warnings and focus wrap.
+- **S5:** [restaurant-photo-upload.tsx](../resources/js/components/admin/restaurants/restaurant-photo-upload.tsx): existing upload lifecycle.
+- **S6:** [restaurant-classification-section.tsx](../resources/js/components/admin/restaurants/restaurant-classification-section.tsx): category guidance and accessible description.
+- **S7:** [RestaurantPhotoController.php](../app/Http/Controllers/Admin/RestaurantPhotoController.php): `store`, `setCover`, `destroy`, actual cover/position fallback.
+- **S8:** [admin-layout.tsx](../resources/js/layouts/admin/admin-layout.tsx): real sidebar/header/workspace; unchanged viewport positioning environment.
+- **S9:** [restaurant-smoke.php](../tests/browser/support/restaurant-smoke.php): exact testing/database guards, taxonomy snapshots/restoration and authenticated fixture setup.
+
+### Specific test names
+
+Matrix references T1–T18 resolve to these exact test names and files, including
+template parameters; combined references name separate assertions supporting the
+same criterion rather than implying every assertion exists in each test.
+
+- **T1:** [restaurant-photo-refinement.spec.ts](../tests/browser/restaurant-photo-refinement.spec.ts): `persisted photo presentation ${width}px ${theme} preserves geometry and edits` (320, 390, 640, 767, 768, 1023, 1024, 1279, 1280, 1440, 1920px; light/dark).
+- **T2:** same file: `persisted photos use an icon removal trigger inside the thumbnail`.
+- **T3:** same file: `deletion modal ${width}px ${theme} traps focus and recovers a failed removal` (320, 390, 1280px; light/dark); `permanent deletion dialog is centered and describes the consequence`.
+- **T4:** [restaurant-modal-position-integration.spec.ts](../tests/browser/restaurant-modal-position-integration.spec.ts): `real authenticated AdminLayout modal centers in ${theme} theme`, classic and overlay scrollbar launches; 320, 390, 1023, 1024, 1280, 1440px × three scroll positions × both sidebar cookie values × both themes × both modes = 144 measurements.
+- **T5:** [restaurant-edit.spec.ts](../tests/browser/restaurant-edit.spec.ts): `prefills restaurant details and submits edited values` (includes no-delete cancellation, upload, validation-retry deletion and form submission).
+- **T6:** [restaurant-photo-recovery.spec.ts](../tests/browser/restaurant-photo-recovery.spec.ts): `modal icon and accessible ${scenario} deletion consequences` (cover/non-cover/final).
+- **T7:** same file: `uncertain ${http ? 'HTTP' : 'network'} response ${committed ? 'after' : 'before'} ${last ? 'final-photo ' : ''}commit reconciles before any repeated DELETE`; `failed ${refreshFailure} reconciliation remains recoverable and cannot repeat an uncertain DELETE` (network/HTTP); `updated cover, uncertain and final-photo modals ${width}px ${theme}`.
+- **T8:** [restaurant-create.spec.ts](../tests/browser/restaurant-create.spec.ts): `polished photo cards at ${width}px in ${theme} mode`; `photo removal and cover selection preserve keyboard focus and revoke preview URLs`; `photo overlay and cover controls cannot mutate previews while saving`.
+- **T9:** [restaurant-edit-workflow.spec.ts](../tests/browser/restaurant-edit-workflow.spec.ts): `photo refresh preserves frozen baseline and unsaved classifications; mutations exclude one another`.
+- **T10:** same file: `upload, cover and removal refreshes retain all unsaved fields and selections, with photo failure recovery`.
+- **T11:** same file: `populated edit fits ${width}px ${theme}, empty and full galleries` (same 22 combinations as T1).
+- **T12:** [UpdateRestaurantDraftTest.php](../tests/Feature/Admin/UpdateRestaurantDraftTest.php): `deletes a non-cover draft photo and closes the position gap`; `promotes the first remaining photo when deleting the cover`; `allows deleting the last photo from a restaurant draft`.
+- **T13:** same file: `rejects cover changes for published restaurants`; `rejects cover changes for archived restaurants` (explicit persisted original-cover assertions).
+- **T14:** same file: `appends photos to a draft without replacing its existing cover`; upload validation, authorization and rollback cases in that file.
+- **T15:** [restaurant-photo-refinement.spec.ts](../tests/browser/restaurant-photo-refinement.spec.ts): `inactive category explains retention through its accessible description`.
+- **T16:** [restaurant-edit-integration.spec.ts](../tests/browser/restaurant-edit-integration.spec.ts): `taxonomy cleanup restores prior inactive assignments even after a failed workflow`.
+- **T17:** [restaurant-create-integration.spec.ts](../tests/browser/restaurant-create-integration.spec.ts): `real administrator completes MFA recovers unavailable classifications and creates a private draft`.
+- **T18:** [restaurant-edit-integration.spec.ts](../tests/browser/restaurant-edit-integration.spec.ts): `real administrator MFA edits, retains inactive assignments and explicitly clears a private draft`; remaining named regression tests are mapped individually in the unchanged [EDT matrix](restaurant-edit-acceptance.md#acceptance-traceability).
+
+### Criterion matrix
+
+Founder statuses below are **pending**, including where automated evidence is
+adequate. R05 means founder acceptance with actual private persisted media in the
+real local browser; fake storage and intercepted pixels do not substitute for it.
+
+| ID     | Authoritative criterion                                                  | Specific source                                                                       | Specific test reference/name                                         | Evidence artifact                                                                                  | Automated verification                                                                                                                                          | Founder manual acceptance                                                                          |
+| ------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| EDP-01 | Persisted photo cards match the approved Create visual language.         | S1 shared card/labels; S2 Create and S3 Edit composition                              | T1 + T8                                                              | P/gallery-card-320-light.png; P/gallery-card-1280-dark.png; F/final-browser.log                    | Additional evidence: shared renderer and geometry assertions; approved visual match needs founder comparison.                                                   | Pending: compare approved Create/Edit visuals in both themes.                                      |
+| EDP-02 | Every photo has a top-right circular X trigger.                          | S1 removal styles; S3 persisted card slot                                             | T1 + T2                                                              | F/final-browser.log; P/gallery-card-390-light.png                                                  | Adequate: five top-right circular icon triggers across 22 cases.                                                                                                | Pending: visual X placement.                                                                       |
+| EDP-03 | Remove triggers have accessible names and 44px targets.                  | S1 size-11 styles; S4 position-specific aria-label                                    | T1 + T2                                                              | F/final-browser.log                                                                                | Adequate: accessible button names and width/height at least 44 CSS px.                                                                                          | Pending: touch and assistive-technology review.                                                    |
+| EDP-04 | The current cover displays a top-left Cover badge.                       | S1 Cover badge; S3 is_cover props                                                     | T1                                                                   | F/final-browser.log; P/gallery-card-390-light.png                                                  | Adequate: unique badge, top-left bounds and X separation.                                                                                                       | Pending: badge visual review.                                                                      |
+| EDP-05 | The current cover uses an emerald selected-card highlight.               | S1 selected emerald border/ring                                                       | T1                                                                   | F/final-browser.log; P/gallery-card-1280-dark.png                                                  | Adequate: selected card emerald class after confirmed cover response.                                                                                           | Pending: highlight appearance.                                                                     |
+| EDP-06 | Cover photo and Set as cover controls use consistent polished styling.   | S1 shared cover styles/label; S2 radio and S3 PATCH controls                          | T1 + T8                                                              | F/final-browser.log; P/gallery-card-320-dark.png                                                   | Adequate: shared styles, caption heights, control bounds and labels; aesthetics remain manual.                                                                  | Pending: polished appearance and consistency.                                                      |
+| EDP-07 | Changing cover does not alter ordering or card dimensions.               | S3 server-prop cover updates; S1 fixed square structure                               | T1                                                                   | F/final-browser.log                                                                                | Adequate: image URLs/order and all card rectangles stable within 1px after cover change.                                                                        | Pending R05: actual saved-photo cover change.                                                      |
+| EDP-08 | The gallery remains responsive across all 22 combinations.               | S1 responsive card; S3 gallery grid                                                   | T1 + T11                                                             | F/final-browser.log; P/gallery-{width}-{theme}.png                                                 | Adequate: 11 widths × 2 themes, five photos, control clipping and document overflow assertions.                                                                 | Pending: visual review across supported viewports.                                                 |
+| EDP-09 | Clicking X opens a centered confirmation modal.                          | S4 showModal and exact viewport anchor; S8 real AdminLayout                           | T3 + T4                                                              | F/final-centering-summary.json; F/authenticated-final-1280-dark.png; F/final-browser.log           | Adequate: 144 real-auth measurements, classic/overlay, 0px center error (limit 2px); scroll and sidebar responsive states.                                      | Pending: founder runtime confirmation; no desktop collapse control exists.                         |
+| EDP-10 | Opening the modal sends no DELETE request.                               | S4 opener only calls showModal                                                        | T4 + T5                                                              | F/final-browser.log; F/authenticated-final-light.json                                              | Adequate: photo mutation counter spans authenticated opening/dismissal; mocked Cancel flow records zero DELETE.                                                 | Pending R05: observe no deletion on opening.                                                       |
+| EDP-11 | Modal title and warning are accessible.                                  | S4 title, permanent/context/error IDs and aria descriptions                           | T3 + T6                                                              | F/final-browser.log; F/modal-cover-390-light.png; F/modal-final-1280-dark.png                      | Adequate: accessible name and exact permanent/context description assertions; icon aria-hidden.                                                                 | Pending: screen-reader announcement.                                                               |
+| EDP-12 | The modal backdrop blocks background interaction.                        | S4 native showModal and backdrop:bg-black/60                                          | T3 + T4                                                              | F/final-browser.log; F/authenticated-final-dark.json; P/modal-390-dark.png                         | Additional evidence: native :modal, dimming and keyboard trap verified; no direct background-pointer attempt/assertion.                                         | Pending: try background pointer interaction with modal open; targeted automated assertion missing. |
+| EDP-13 | Cancel closes the modal without mutation.                                | S4 idle Cancel close; synchronous request guards                                      | T3 + T5                                                              | F/final-browser.log                                                                                | Adequate: Cancel closes, gallery count unchanged and mutation count zero.                                                                                       | Pending R05: Cancel with actual saved media.                                                       |
+| EDP-14 | Escape safely closes the idle modal.                                     | S4 native cancel handler and idle guard                                               | T3 + T4                                                              | F/final-browser.log                                                                                | Adequate: idle Escape closes; pending Escape does not close.                                                                                                    | Pending: founder keyboard check.                                                                   |
+| EDP-15 | Keyboard focus remains within the open modal.                            | S4 local Tab/Shift+Tab wrap and Cancel autofocus                                      | T3                                                                   | F/final-browser.log; P/modal-320-light.png                                                         | Adequate: forward/backward focus cycles inside dialog at mobile/desktop in both themes.                                                                         | Pending: keyboard and assistive-technology check.                                                  |
+| EDP-16 | Cancellation restores focus to the original trigger.                     | S4 native close/open trigger focus lifecycle                                          | T3                                                                   | F/final-browser.log                                                                                | Adequate: both Escape and Cancel restore original removal-trigger focus.                                                                                        | Pending: founder keyboard check.                                                                   |
+| EDP-17 | Only explicit confirmation initiates deletion.                           | S4 explicit confirmation handler; uncertain check separate                            | T5 + T7                                                              | F/final-browser.log; F/targeted-browser.log                                                        | Adequate: zero DELETE on Cancel/open; explicit confirmation issues DELETE; reconciliation never auto-retries.                                                   | Pending R05: explicit confirmation with actual saved media.                                        |
+| EDP-18 | Duplicate confirmation is prevented.                                     | S4 synchronous operation ref; S3 parent coordination                                  | T3 + T7                                                              | F/final-browser.log; F/targeted-browser.log                                                        | Adequate: double confirmation/check makes one request while pending.                                                                                            | Pending R05: rapid confirmation check.                                                             |
+| EDP-19 | Processing feedback and conflicting-operation guards work.               | S3 parent operation guards; S4 deleting/reconciling feedback                          | T3 + T7 + T10                                                        | F/final-browser.log; F/modal-uncertain-390-dark.png                                                | Adequate: pending labels, Save/photo/Cancel guards, Escape blocking and re-enabled controls.                                                                    | Pending R05: processing feedback and guards.                                                       |
+| EDP-20 | Successful deletion updates the confirmed gallery.                       | S4 success/reload callbacks; S3 confirmed prop gallery; S7 destroy                    | T3 + T7 + T12                                                        | F/final-browser.log; F/backend-fallback.log                                                        | Adequate: confirmed response removes target; lost response reconciles before retry; backend deletes record/file.                                                | Pending R05: real persisted-media browser removal.                                                 |
+| EDP-21 | Removing a non-cover preserves the current cover.                        | S7 destroy retains non-target cover and compacts positions                            | T12 non-cover case                                                   | F/backend-fallback.log; F/final-ci.log; F/final-pgsql.log                                          | Adequate: actual fake-storage persistence asserts original cover, remaining positions and files.                                                                | Pending R05: non-cover removal through real media browser.                                         |
+| EDP-22 | Removing the cover promotes the appropriate remaining photo.             | S7 destroy promotes first remaining position; S4 cover warning                        | T12 cover case + T7                                                  | F/backend-fallback.log; F/final-browser.log                                                        | Adequate: backend cover/positions/files and mocked gallery recovery after uncertain committed removal.                                                          | Pending R05: actual cover replacement in browser.                                                  |
+| EDP-23 | Removing the last photo produces the correct empty state.                | S7 final deletion; S3 empty gallery; S4 final warning                                 | T12 final case + T7 final-photo case                                 | F/backend-fallback.log; F/final-browser.log; F/modal-final-390-light.png                           | Adequate: zero persisted photos/removed file; empty browser gallery and upload focus.                                                                           | Pending R05: real final-photo deletion and subsequent upload.                                      |
+| EDP-24 | Successful removal restores appropriate focus.                           | S3 gallery/upload focus recovery; S4 onRemoved                                        | T3 + T7                                                              | F/final-browser.log                                                                                | Adequate: remaining removal control or empty-gallery upload receives focus.                                                                                     | Pending R05: actual browser removal focus.                                                         |
+| EDP-25 | Failed deletion provides recoverable modal feedback.                     | S4 validation retry, uncertain check and failed-reload feedback                       | T3 + T7 + T5                                                         | F/targeted-browser.log; F/final-browser.log; F/modal-uncertain-1280-light.png                      | Adequate: validation/network/HTTP failure, pre/post commit, failed check, Cancel/reopen and explicit retry.                                                     | Pending R05: real connection-loss recovery.                                                        |
+| EDP-26 | Failed cover changes preserve the confirmed cover.                       | S3 cover props, no optimistic cover update; S7 cover lifecycle guard                  | T10 + T13                                                            | F/final-browser.log; F/final-ci.log; F/final-pgsql.log                                             | Additional evidence: browser 500 feedback/retry and backend rejected-cover preservation pass; browser does not assert original cover immediately after failure. | Pending R05: confirmed cover remains after failed change; targeted browser assertion missing.      |
+| EDP-27 | Unsaved restaurant details and classifications survive photo operations. | S3 useForm, frozen baseline and prop-only gallery; S4 partial reload                  | T7 + T9 + T10                                                        | F/targeted-browser.log; F/final-browser.log                                                        | Adequate: all unsaved text/classifications retained; exact omission after returning to frozen baseline, despite refreshed classifications.                      | Pending R05: actual saved-photo operations with unsaved edits.                                     |
+| EDP-28 | Existing upload behavior remains operational.                            | S5 upload and S3 capacity/refresh; S7 store                                           | T5 + T10 + T14                                                       | F/final-browser.log; F/final-ci.log; F/final-pgsql.log                                             | Adequate: append, validation/network retry, five-photo limit, fake-storage persistence/rollback and cover retention.                                            | Pending R05: private persisted-media upload/display.                                               |
+| EDP-29 | EDT-R02 accessible inactive-category guidance is corrected.              | S6 stable inactive-category description and stale association removal                 | T15                                                                  | F/final-browser.log                                                                                | Adequate: retained guidance plus server error, focus, then obsolete association removal on replacement.                                                         | Pending: assistive-technology review.                                                              |
+| EDP-30 | EDT-R04 restores exact original taxonomy fixture states.                 | S9 pre-mutation boolean snapshot and transactional restoration                        | T16                                                                  | F/final-browser.log                                                                                | Adequate: real isolated CLI tests inactive/mixed/active originals and simulated workflow exception with exact finally restoration.                              | Pending: founder review of fixture safety evidence.                                                |
+| EDP-31 | Existing Create Restaurant photo behavior remains unchanged.             | S2 File/object-URL/radio state; S1 presentation-only reuse                            | T8 + T17                                                             | F/final-browser.log; F/final-ci.log; F/final-pgsql.log                                             | Adequate: existing 22-case Create photos, focus/URL cleanup, saving guards, full Create regressions and real MFA draft creation.                                | Pending: existing Create photo acceptance in local browser.                                        |
+| EDP-32 | Existing EDT-01–EDT-24 behavior remains protected.                       | S3/S5/S6; existing EDT-01–24 matrix retained separately                               | T9 + T10 + T11 + T18; EDT matrix named tests                         | F/final-browser.log; F/final-ci.log; F/final-pgsql.log; restaurant-edit-acceptance.md              | Adequate regression evidence within original EDT matrix scope; its visual/assistive-technology/real-media manual limits remain.                                 | Pending: original EDT founder checks remain pending.                                               |
+| EDP-33 | All mandatory automated regression gates pass.                           | composer/package scripts and guarded isolated test preparation; no new implementation | Named gates in execution table; full suites (not an individual test) | F/final-gate-exits.json; F/final-ci.log; F/final-pgsql.log; F/final-browser.log; F/final-build.log | Adequate: logged implementation gates pass at 99c7ac2; counts verified; documentation-only audit does not rerun them.                                           | Pending: founder evidence review; no manual gate pass claimed.                                     |
+
+### Evidence limitations and remaining acceptance
+
+- **EDP-01:** shared Create/Edit rendering, 22-case geometry checks and existing
+  screenshots support consistency, but do not establish approval of visual
+  language. Founder comparison against the approved Create appearance is pending;
+  no pixel comparison or founder approval is claimed.
+- **EDP-12:** actual authenticated `:modal`, native top-layer state, normalized
+  dimming and focus trapping are covered. No existing assertion attempts a pointer
+  action on the background and proves it is blocked. This is a specific coverage
+  gap, not a reproduced defect in native modality.
+- **EDP-26:** source uses confirmed props with no optimistic cover switch; actual
+  backend rejection tests assert the original persisted cover. The mocked browser
+  500 case checks feedback, retry and retained unsaved fields, but not the original
+  displayed cover immediately after failure. That browser assertion remains missing.
+
+These three limitations are reported without changing tests or reopening the
+accepted implementation. R05 remains pending for real private image display,
+upload, cover changes, non-cover/cover/final removal, connection-loss recovery,
+focus and unsaved details/classifications in the founder's authenticated local
+browser. Visual, keyboard and assistive-technology checks above are also pending.
+The missing criterion definitions are no longer a blocker; outstanding evidence
+and manual acceptance prevent an unconditional P01 acceptance claim.
+
 ## Founder review and remaining limits
 
 - [ ] Compare Create and Edit photo cards in light/dark themes, especially 320px.
@@ -390,7 +524,8 @@ fallback behavior. Founder real local media acceptance remains pending.
 No development/production data or founder account was used. The unchanged real
 Create/Edit administrator/MFA workflows remain in regression coverage.
 
-The missing assignment remainder, founder manual acceptance, external CI and merge
-authorization remain separate from this local verification. Nothing was pushed,
+The former missing-definitions blocker is resolved by the R04 assignment.
+Founder manual acceptance, external CI and merge authorization remain separate
+from this local verification. Nothing was pushed,
 merged, published or deployed. No broader gallery/editor redesign, menus, locality
 editing or maps were added.
