@@ -11,6 +11,100 @@ for” in section 6. The remainder was requested. This implementation covers the
 11 explicit founder-approved refinements and the requirements present in the
 received sections; additional instructions remain pending.
 
+## P01-R06 — authenticated runtime modal reconciliation
+
+R06 starts at `96d2831758b6fe4097d0daf0451d36ff7ad36563`. The original P01
+centering evidence did not cover a classic scrollbar gutter. This section
+supersedes those positioning claims; earlier P01 verification remains historical.
+
+### Reproduction and root cause
+
+The new real-browser workflow completes administrator login and actual Fortify
+MFA, verifies denial before MFA, then requests the real Laravel Edit page with
+real persisted fixture metadata and shared props. Only thumbnail response bytes
+are synthetic. No login, page, Inertia props or mutation response is mocked; no
+shared media file is accessed. The guarded CLI helper creates a dedicated draft
+and five photo metadata rows only in the isolated Playwright SQLite database.
+
+The default headless Chromium launch includes `--hide-scrollbars`. With that
+flag, the actual authenticated page passed 72 centering measurements, just as the
+previous mocked tests did. Removing the flag reproduced the founder's leftward
+offset in all 72 measurements: a 15px scrollbar gutter left a 1265px available
+containing width at a 1280px viewport. `inset: 0; margin: auto` placed the dialog
+center at x=632.5 rather than x=640. Horizontal error was -7.5px; vertical error
+was zero. The existing mocked modal cases also failed once the native gutter was
+retained. No synthetic margin/transform override was used to manufacture the bug.
+
+Computed dialog/ancestor styles, matched stylesheet declarations, inset, margins,
+rectangles, viewport/client/visual viewport dimensions, scroll coordinates,
+transforms, containment and native top-layer state are exported as JSON. The
+dialog was a native `:modal`, `position: fixed`, with a null offset parent.
+Ancestor transforms/containment did not explain the offset; the sidebar's 248px
+workspace padding was not the centering reference. The width difference and
+resolved auto margins explained it exactly.
+
+### Correction and coverage
+
+The same native dialog now uses `left: 50vw; top: 50dvh`, zero margins and a
+negative half-size translation. Resetting the remaining insets removes native
+automatic positioning. The anchor uses the full viewport rather than the area
+remaining after the scrollbar. No scrollbar-width or sidebar-width compensation,
+portal, global overflow change, dependency or backend application change is used.
+Backdrop, focus wrap, Escape/Cancel, permanent confirmation, loading, synchronous
+operation guards and viewport height limits are retained.
+
+The authenticated matrix uses 320, 390, 1023, 1024, 1280 and 1440px, both themes,
+top/middle/bottom scroll positions and both server-provided sidebar cookie values
+(72 measurements per scrollbar mode). Every center is compared with actual
+`window.innerWidth/2` and `window.innerHeight/2`, tolerance **at most 2 CSS pixels**.
+All 72 classic-scrollbar and all 72 default hidden-scrollbar measurements after
+the correction have zero horizontal and vertical error.
+
+The current AdminLayout has no desktop collapse control: its 248px sidebar is
+fixed above the 1024px breakpoint, while smaller widths hide it and show bottom
+navigation. `sidebarOpen=false` does not collapse this particular layout. Both
+cookie values and both supported responsive sidebar states were tested; desktop
+collapse is unsupported, and no unrelated collapse UI was added.
+
+Mocked photo/modal tests still render the real AdminLayout from `app.tsx`.
+Their launch now retains classic gutters, addressing the relevant runtime
+condition omitted by the old harness. Existing focus/confirmation/guard tests
+remain unchanged. The authenticated test verifies that no photo mutation occurs
+while capturing/opening/dismissing the modal.
+
+Evidence: `/tmp/halalspot-ui2f3-p01-r06-evidence/`.
+`authenticated-before-{390|1280|1440}-{light|dark}.png` and corresponding
+`authenticated-after-…` files are actual authenticated viewport screenshots.
+`authenticated-{before|after}-{theme}.json` records 36 measurements per theme.
+Overlay control/after captures and JSON are retained separately. The initial
+before JSON stores physical scroll coordinates; the updated test additionally
+records the named scroll position. Baseline values are not rewritten.
+
+- Actual RED: `red-authenticated.log`, two failed theme workflows, 72 horizontal
+  errors of 7.5px; `red-mocked-scrollbar.log`, seven failed modal cases.
+- GREEN: `green-authenticated-and-mocked.log`, 33 passed; authenticated classic
+  measurements and all existing photo/modal regressions passed.
+- Overlay GREEN: `green-overlay-authenticated.log`, two passed, 72 measurements.
+- Targeted backend: 57 passed, 528 assertions (`targeted-backend.log`).
+
+Final R06 gates (all exit codes 0; PHP suites ran sequentially):
+
+| Gate                                        | Actual result                                                                                 | Evidence                            |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `composer ci:check`                         | Format/lint/TypeScript/Pint/PHPStan pass; 511 PHP passed, 18 expected skips, 3,309 assertions | `final-ci.log`                      |
+| `composer test:pgsql`                       | 529 passed, 3,372 assertions; database identity safety check passed                           | `final-pgsql.log`                   |
+| `npm run test:e2e`                          | 312 Chromium tests passed, including real authenticated centering                             | `final-browser.log`                 |
+| `npm run build`                             | Production build passed                                                                       | `final-build.log`                   |
+| Final formatting/lint and range diff checks | Passed; exact final commit ranges recorded in the report                                      | `final-check.log`, `final-git.json` |
+
+`centering-summary.json` aggregates the raw before/after data: maximum final
+horizontal and vertical error is 0 CSS pixels in both scrollbar modes. Reports
+and full/P01-incremental patches are refreshed at their existing P01 handoff
+paths. A separate R06 patch starts at `96d2831`. Prior P01 report/patch copies are
+retained in the R06 evidence directory. The application change is limited to the
+native dialog's positioning classes; no sidebar, header, backend, dependency,
+authentication, confirmation or operation-guard implementation was changed.
+
 ## Presentation and state ownership
 
 `RestaurantPhotoCard` shares square object-cover thumbnails, the top-left Cover
@@ -41,7 +135,7 @@ schema, dependency, CI or shell change is included.
 ## Modal correction and accessibility
 
 Baseline captures reproduced the native dialog at the viewport's top-left.
-Explicit fixed insets and automatic margins center the same native modal. It
+The R06 viewport-unit anchor and half-size translation center the same native modal. It
 retains its dimmed top-layer backdrop and uses a viewport-limited scrollable
 panel. The permanent-removal warning is associated through `aria-describedby`.
 Native modality keeps the page inert; Cancel initially receives focus.
@@ -123,7 +217,7 @@ Screenshots: `gallery-card-{width}-{theme}.png` (focused gallery captures),
 desktop images were visually inspected. These checks do not establish formal
 accessibility compliance or founder acceptance.
 
-Final verification completed (all commands exited 0):
+Initial P01 verification before R06 (all commands exited 0):
 
 | Command                               | Actual result                                                                                                 | Evidence                            |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
