@@ -22,7 +22,7 @@ php artisan migrate --force
 php artisan restaurants:install-classifications --force
 ```
 
-These are future deployment instructions, not commands executed against application data during this assignment. The dedicated command runs only `RestaurantClassificationSeeder`, which transactionally invokes `RestaurantCategorySeeder` and `CuisineSeeder`. It does not run the development DatabaseSeeder or create users. Stable slugs identify records; repeated seeding preserves IDs, assignments, existing names, additional reference records, and deliberate deactivation. Review taxonomy edits separately.
+These are future production deployment instructions. For founder QA, only this milestone's additive migration and the dedicated reference installer were applied to the verified localhost development database, without `--force`. No production migration or deployment was executed. The dedicated command runs only `RestaurantClassificationSeeder`, which transactionally invokes `RestaurantCategorySeeder` and `CuisineSeeder`. It does not run the development DatabaseSeeder or create users. Stable slugs identify records; repeated seeding preserves IDs, assignments, existing names, additional reference records, and deliberate deactivation. Review taxonomy edits separately.
 
 The `--force` option retains Laravel's normal production confirmation behavior when omitted. Deploy migrations and reference records before switching application traffic. Rollback requires reviewing dependent classification data first: reversing this milestone removes classification metadata, while preserving Places, Saved Places and photos. No application-data rollback was executed during development.
 

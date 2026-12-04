@@ -1,6 +1,6 @@
 # Create Restaurant — founder acceptance checklist
 
-Automated checks passed locally; founder design approval and manual acceptance have not been performed. Use an approved local/review environment with migrations and the dedicated reference installer applied. Do not use production data for tests.
+Automated checks passed locally; founder design approval and manual acceptance have not been performed. The additive classification migration and dedicated reference installer have been applied to the verified localhost development database for this checkout. Other review environments need the same setup. Do not use production data for tests.
 
 ## Page and responsive review
 
