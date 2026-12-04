@@ -349,7 +349,20 @@ for (const theme of ['light', 'dark'])
             await expect(
                 page.getByRole('button', { name: 'Save changes' }),
             ).toBeEnabled();
-            await page.evaluate(() => scrollTo(0, 0));
+            await gallery.screenshot({
+                path: `/tmp/halalspot-ui2f3-p01-evidence/gallery-card-${width}-${theme}.png`,
+            });
+            await page.evaluate(() =>
+                scrollTo({ top: 0, behavior: 'instant' }),
+            );
+            await page.evaluate(
+                () =>
+                    new Promise<void>((resolve) =>
+                        requestAnimationFrame(() =>
+                            requestAnimationFrame(() => resolve()),
+                        ),
+                    ),
+            );
             await page.screenshot({
                 path: `/tmp/halalspot-ui2f3-p01-evidence/gallery-${width}-${theme}.png`,
                 fullPage: true,

@@ -1,5 +1,9 @@
 # UI.2F.3 — Edit Restaurant acceptance
 
+Follow-up: [UI.2F.3-P01 photo refinement](restaurant-edit-photo-refinement.md)
+records the shared photo cards, centered deletion modal, EDT-R02/EDT-R04 fixes
+and newer verification. Results below describe the original UI.2F.3 checkpoint.
+
 Implemented locally on `feat/ui2f3-restaurant-edit`, starting from clean `main` at
 `ced65cf938d12ca2a2b2afa2a14047ac8239eb22` (PR #47). Origin was fetched and
 `main` and `origin/main` matched before branching. No applicable AGENTS.md was
