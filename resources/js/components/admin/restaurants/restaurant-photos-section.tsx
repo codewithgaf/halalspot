@@ -1,6 +1,12 @@
-import { Check, ImagePlus, X } from 'lucide-react';
+import { ImagePlus, X } from 'lucide-react';
 import { useRef, type ChangeEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+    RestaurantPhotoCard,
+    RestaurantPhotoCoverLabel,
+    photoCoverControlStyles,
+    photoRemoveButtonStyles,
+} from './restaurant-photo-card';
 
 export type SelectedRestaurantPhoto = {
     id: string;
@@ -132,24 +138,13 @@ export function RestaurantPhotosSection({
                         {photos.map((photo, index) => {
                             const isCover = coverPhotoId === photo.id;
                             return (
-                                <div
+                                <RestaurantPhotoCard
                                     key={photo.id}
-                                    className={`min-w-0 overflow-hidden rounded-xl border ${isCover ? 'border-emerald-500 ring-1 ring-emerald-500/30 dark:border-emerald-400' : 'border-slate-200 dark:border-white/15'}`}
-                                >
-                                    <div className="relative">
-                                        <img
-                                            src={photo.previewUrl}
-                                            alt={`Preview of ${photo.file.name}`}
-                                            className="aspect-square w-full object-cover"
-                                        />
-                                        {isCover && (
-                                            <span
-                                                aria-hidden="true"
-                                                className="absolute top-2 left-2 rounded-full bg-emerald-700 px-2 py-1 text-[10px] font-semibold text-white"
-                                            >
-                                                Cover
-                                            </span>
-                                        )}
+                                    src={photo.previewUrl}
+                                    alt={`Preview of ${photo.file.name}`}
+                                    caption={photo.file.name}
+                                    isCover={isCover}
+                                    removalControl={
                                         <Button
                                             ref={(button) => {
                                                 if (button)
@@ -170,21 +165,15 @@ export function RestaurantPhotosSection({
                                                 removePreview(photo.id, index)
                                             }
                                             aria-label={`Remove ${photo.file.name}`}
-                                            className="absolute top-2 right-2 size-11 rounded-full border-slate-300 bg-white/95 text-slate-800 shadow-sm hover:border-red-300 hover:bg-red-50 hover:text-red-700 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset dark:border-slate-500 dark:bg-slate-950/95 dark:text-white dark:hover:bg-red-950 dark:hover:text-red-200"
+                                            className={photoRemoveButtonStyles}
                                         >
                                             <X
                                                 className="size-4"
                                                 aria-hidden="true"
                                             />
                                         </Button>
-                                    </div>
-                                    <div className="space-y-2 p-2">
-                                        <p
-                                            className="truncate text-xs text-slate-600 dark:text-slate-300"
-                                            title={photo.file.name}
-                                        >
-                                            {photo.file.name}
-                                        </p>
+                                    }
+                                    coverControl={
                                         <label className="relative block">
                                             <input
                                                 type="radio"
@@ -199,21 +188,15 @@ export function RestaurantPhotosSection({
                                                 className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
                                             />
                                             <span
-                                                className={`pointer-events-none flex min-h-11 w-full items-center justify-center gap-1 rounded-lg border px-1 py-2 text-xs font-medium whitespace-nowrap peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-600 peer-focus-visible:ring-inset peer-disabled:opacity-50 ${isCover ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200' : 'border-slate-200 text-slate-700 peer-hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:peer-hover:bg-white/5'}`}
+                                                className={`pointer-events-none ${photoCoverControlStyles(isCover)}`}
                                             >
-                                                {isCover && (
-                                                    <Check
-                                                        className="size-3 shrink-0"
-                                                        aria-hidden="true"
-                                                    />
-                                                )}
-                                                {isCover
-                                                    ? 'Cover photo'
-                                                    : 'Set as cover'}
+                                                <RestaurantPhotoCoverLabel
+                                                    isCover={isCover}
+                                                />
                                             </span>
                                         </label>
-                                    </div>
-                                </div>
+                                    }
+                                />
                             );
                         })}
                     </fieldset>

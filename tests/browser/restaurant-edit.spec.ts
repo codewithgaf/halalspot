@@ -12,6 +12,9 @@ const restaurant = {
     province: 'Lanao del Norte',
     description: 'Family-friendly restaurant.',
     address: '123 Sample Street',
+    restaurant_category_id: null,
+    cuisine_ids: [],
+    classification: { category: null, cuisines: [] },
     photos: [
         {
             id: 101,
@@ -50,6 +53,8 @@ test('prefills restaurant details and submits edited values', async ({
                             : photo.id === 101,
                     })),
                 },
+                cuisines: [],
+                restaurantCategories: [],
                 errors: {},
                 auth: {
                     user: null,
@@ -330,7 +335,9 @@ test('prefills restaurant details and submits edited values', async ({
     });
 
     // The interface should recognize the selected image.
-    await expect(page.getByRole('status')).toContainText('1 photo(s) selected');
+    await expect(
+        page.getByRole('status').filter({ hasText: '1 photo(s) selected' }),
+    ).toContainText('1 photo(s) selected');
 
     // Uploading should now be enabled.
     await expect(
@@ -536,6 +543,9 @@ test('displays server validation errors without losing form values', async ({
         province: 'Lanao del Norte',
         description: 'Family-friendly restaurant.',
         address: '123 Sample Street',
+        restaurant_category_id: null,
+        cuisine_ids: [],
+        classification: { category: null, cuisines: [] },
         photos: [],
     };
 
@@ -544,6 +554,8 @@ test('displays server validation errors without losing form values', async ({
             component: 'admin/restaurants/edit',
             props: {
                 restaurant,
+                cuisines: [],
+                restaurantCategories: [],
                 errors,
                 auth: {
                     user: null,

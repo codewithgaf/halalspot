@@ -1,5 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
-import { MapPin, Store } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import {
     useEffect,
     useRef,
@@ -15,6 +15,7 @@ import {
     RestaurantPhotosSection,
     type SelectedRestaurantPhoto,
 } from '@/components/admin/restaurants/restaurant-photos-section';
+import { RestaurantDetailsSection } from './restaurant-details-section';
 import LocalityAutocomplete from '@/components/locality-autocomplete';
 
 const inputStyles =
@@ -240,110 +241,20 @@ export function RestaurantCreateForm({
                 disabled={form.processing}
                 className="grid min-w-0 gap-6 xl:grid-cols-2"
             >
-                <section
-                    aria-labelledby="details-heading"
-                    className="min-w-0 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-white/10 dark:bg-[#17241f]"
-                >
-                    <div className="flex items-center gap-3">
-                        <div className="rounded-xl bg-emerald-50 p-2.5 dark:bg-emerald-900/30">
-                            <Store
-                                className="size-5 text-emerald-700 dark:text-emerald-400"
-                                aria-hidden="true"
-                            />
-                        </div>
-                        <div>
-                            <h2
-                                id="details-heading"
-                                className="text-lg font-bold"
-                            >
-                                Restaurant details
-                            </h2>
-                            <p className="text-sm text-slate-600 dark:text-slate-400">
-                                Tell visitors about this restaurant.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label htmlFor="name" className="text-sm font-semibold">
-                            Restaurant name
-                            <span
-                                aria-hidden="true"
-                                className="ml-1 text-red-700 dark:text-red-400"
-                            >
-                                *
-                            </span>
-                        </label>
-                        <input
-                            id="name"
-                            type="text"
-                            required
-                            maxLength={255}
-                            autoComplete="off"
-                            placeholder="e.g. Al Barakah Restaurant"
-                            value={form.data.name}
-                            onChange={(event) => {
-                                form.setData('name', event.target.value);
-                                form.clearErrors('name');
-                            }}
-                            aria-invalid={Boolean(form.errors.name)}
-                            aria-describedby={
-                                form.errors.name ? 'name-error' : undefined
-                            }
-                            className={inputStyles}
-                        />
-                        {form.errors.name && (
-                            <p
-                                id="name-error"
-                                role="alert"
-                                className="mt-2 text-sm text-red-700 dark:text-red-400"
-                            >
-                                {form.errors.name}
-                            </p>
-                        )}
-                    </div>
-
-                    <div>
-                        <div className="flex justify-between gap-2">
-                            <label
-                                htmlFor="description"
-                                className="text-sm font-semibold"
-                            >
-                                Description (optional)
-                            </label>
-                            <span className="text-xs text-slate-600 dark:text-slate-400">
-                                {form.data.description.length}/5000
-                            </span>
-                        </div>
-                        <textarea
-                            id="description"
-                            rows={4}
-                            maxLength={5000}
-                            placeholder="Describe the cuisine, ambiance and dining experience..."
-                            value={form.data.description}
-                            onChange={(event) => {
-                                form.setData('description', event.target.value);
-                                form.clearErrors('description');
-                            }}
-                            aria-invalid={Boolean(form.errors.description)}
-                            aria-describedby={
-                                form.errors.description
-                                    ? 'description-error'
-                                    : undefined
-                            }
-                            className={inputStyles}
-                        />
-                        {form.errors.description && (
-                            <p
-                                id="description-error"
-                                role="alert"
-                                className="mt-2 text-sm text-red-700 dark:text-red-400"
-                            >
-                                {form.errors.description}
-                            </p>
-                        )}
-                    </div>
-                </section>
+                <RestaurantDetailsSection
+                    name={form.data.name}
+                    description={form.data.description}
+                    nameError={form.errors.name}
+                    descriptionError={form.errors.description}
+                    onNameChange={(value) => {
+                        form.setData('name', value);
+                        form.clearErrors('name');
+                    }}
+                    onDescriptionChange={(value) => {
+                        form.setData('description', value);
+                        form.clearErrors('description');
+                    }}
+                />
 
                 <RestaurantClassificationSection
                     cuisines={cuisines}

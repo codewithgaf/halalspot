@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 type UploadFormData = {
     photos: File[];
@@ -9,14 +9,20 @@ type Props = {
     restaurantId: number;
     existingPhotoCount: number;
     disabled?: boolean;
+    onMutationStart?: () => boolean;
+    onMutationFinish?: () => void;
 };
 
 export function RestaurantPhotoUpload({
     restaurantId,
     existingPhotoCount,
     disabled = false,
+    onMutationStart,
+    onMutationFinish,
 }: Props) {
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const pending = useRef(false);
+    const [requestError, setRequestError] = useState('');
 
     const upload = useForm<UploadFormData>({
         photos: [],
@@ -34,7 +40,10 @@ export function RestaurantPhotoUpload({
         disabled || upload.processing || selectedCount === 0 || exceedsLimit;
 
     function submitPhotos() {
-        if (cannotUpload) return;
+        if (cannotUpload || pending.current) return;
+        if (onMutationStart && !onMutationStart()) return;
+        pending.current = true;
+        setRequestError('');
 
         upload.post(`/admin/restaurants/${restaurantId}/photos`, {
             preserveScroll: true,
@@ -45,6 +54,22 @@ export function RestaurantPhotoUpload({
                 if (fileInputRef.current) {
                     fileInputRef.current.value = '';
                 }
+            },
+            onHttpException: () => {
+                setRequestError(
+                    'Unable to upload photos. Return to the directory if this draft is no longer editable.',
+                );
+                return false;
+            },
+            onNetworkError: () => {
+                setRequestError(
+                    'Connection interrupted. Please try uploading again.',
+                );
+                return false;
+            },
+            onFinish: () => {
+                pending.current = false;
+                onMutationFinish?.();
             },
         });
     }
@@ -107,15 +132,17 @@ export function RestaurantPhotoUpload({
                 </p>
             )}
 
-            {photoErrors.map((message, index) => (
-                <p
-                    key={`${index}-${message}`}
-                    role="alert"
-                    className="text-sm text-red-600"
-                >
-                    {message}
-                </p>
-            ))}
+            {[...photoErrors, ...(requestError ? [requestError] : [])].map(
+                (message, index) => (
+                    <p
+                        key={`${index}-${message}`}
+                        role="alert"
+                        className="text-sm text-red-600"
+                    >
+                        {message}
+                    </p>
+                ),
+            )}
 
             {upload.progress && (
                 <div className="space-y-1">
