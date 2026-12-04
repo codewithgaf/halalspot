@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'name',
@@ -74,5 +75,11 @@ class Place extends Model
     {
         return $this->hasMany(PlacePhoto::class)
             ->orderBy('position');
+    }
+
+    /** @return HasOne<RestaurantDetail, $this> */
+    public function restaurantDetail(): HasOne
+    {
+        return $this->hasOne(RestaurantDetail::class, 'place_id');
     }
 }
