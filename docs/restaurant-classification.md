@@ -30,6 +30,16 @@ The `--force` option retains Laravel's normal production confirmation behavior w
 
 RestaurantDetail model saves reject nonrestaurant parents. Supported draft mutations also check the freshly locked parent type and lifecycle. Raw SQL bypasses model guards. Before supporting additional Place types, add stronger database enforcement of the relationship between parent type and restaurant metadata (and protect parent type changes). This milestone intentionally retains the existing PostgreSQL restaurant-only constraint and adds no mosque support or speculative menu schema.
 
+## Request and concurrency contracts
+
+`restaurant_category_id` is optional and nullable; `cuisine_ids` is an optional ordered list of distinct integer IDs, maximum five. Unknown IDs and newly assigned inactive records produce field-specific errors. On create, omitted/null category and omitted/empty cuisines mean unclassified. On update, omitted fields preserve current assignments; explicit null category clears it, and an explicit empty cuisine array clears cuisines. Existing inactive assignments can be retained or removed, but cannot be newly assigned to another restaurant or readded after removal.
+
+Multipart clients must send `cuisine_ids_present=1` whenever intentionally submitting a cuisine set: FormData otherwise omits an empty array entirely. The requests normalize a true marker with an absent array to `[]`. Without the marker, absence preserves assignments on update. An explicit malformed/null `cuisine_ids` still fails array validation. The Create UI sends this marker; the existing Edit form omits classification fields and therefore preserves them. Edit responses include selected IDs and minimal selected records with `is_active`, separately from active options.
+
+The Form Requests enforce the contract, then `RestaurantClassification::apply` revalidates the resulting state inside the controller's Place transaction. Updates reload and lock the restaurant parent and recheck draft status. The service locks referenced category and cuisine rows before the final eligibility check, preventing concurrent taxonomy deactivation/deletion from invalidating a checked assignment before commit. Classification, restaurant fields and photo metadata commit together; newly written private photo files are removed by the existing controller exception path on failure.
+
+Explicit cuisine updates use full-set replacement. The last successful explicit update wins; a stale form can overwrite a more recent set. Row locks serialize writes and publication conflicts but do not provide optimistic version checking or merge user intent. Omitted cuisine/category fields preserve the current database state under the parent lock. Taxonomy locks are acquired category first and cuisines in ID order.
+
 ## Deferred scope
 
 Menu galleries, public cuisine/category filters, public menu delivery, maps, the full Edit redesign and geographic eligibility implementation remain future milestones. Public discovery and future menu delivery must enforce the approved Iligan City eligibility rules before any expansion of availability.

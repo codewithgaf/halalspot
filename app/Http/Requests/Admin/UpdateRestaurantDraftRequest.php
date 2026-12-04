@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Place;
+use App\Services\RestaurantClassification;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -18,6 +19,10 @@ class UpdateRestaurantDraftRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if ($this->boolean('cuisine_ids_present') && ! $this->exists('cuisine_ids')) {
+            $this->merge(['cuisine_ids' => []]);
+        }
+
         foreach (['name', 'city'] as $field) {
             if (is_string($this->input($field))) {
                 $this->merge([
@@ -28,11 +33,14 @@ class UpdateRestaurantDraftRequest extends FormRequest
     }
 
     /**
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
+        $place = $this->route('place');
+
         return [
+            ...app(RestaurantClassification::class)->rules($place instanceof Place ? $place : null),
             'name' => ['required', 'string', 'max:255'],
             'city' => ['sometimes', 'required', 'string', 'max:150'],
 

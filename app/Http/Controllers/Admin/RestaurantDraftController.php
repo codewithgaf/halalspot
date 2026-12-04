@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreRestaurantDraftRequest;
 use App\Http\Requests\Admin\UpdateRestaurantDraftRequest;
 use App\Models\Place;
+use App\Services\RestaurantClassification;
 use App\Services\RestaurantPhotoStorage;
 use App\Support\PhilippineLocalityDirectory;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -84,6 +85,8 @@ class RestaurantDraftController extends Controller
                     $storedPaths,
                     $storage
                 );
+
+                app(RestaurantClassification::class)->apply($place, $validated);
             });
         } catch (Throwable $exception) {
             // Database rollback cannot undo filesystem writes.
@@ -138,6 +141,7 @@ class RestaurantDraftController extends Controller
 
         return Inertia::render('admin/restaurants/create', [
             'provinces' => $directory->provinces(),
+            ...app(RestaurantClassification::class)->options(),
         ]);
     }
 
@@ -185,6 +189,7 @@ class RestaurantDraftController extends Controller
             }
 
             $draft->save();
+            app(RestaurantClassification::class)->apply($draft, $validated);
         });
 
         Inertia::flash('toast', [
@@ -216,7 +221,11 @@ class RestaurantDraftController extends Controller
             'Only restaurant drafts can be edited.'
         );
 
+        $place->load(['restaurantDetail.category', 'restaurantDetail.cuisines']);
+        $detail = $place->restaurantDetail;
+
         return Inertia::render('admin/restaurants/edit', [
+            ...app(RestaurantClassification::class)->options(),
             'restaurant' => [
                 'id' => $place->id,
                 'name' => $place->name,
@@ -224,6 +233,12 @@ class RestaurantDraftController extends Controller
                 'province' => $place->province,
                 'description' => $place->description,
                 'address' => $place->address,
+                'restaurant_category_id' => $detail?->restaurant_category_id,
+                'cuisine_ids' => $detail?->cuisines->modelKeys() ?? [],
+                'classification' => [
+                    'category' => $detail?->category?->only(['id', 'name', 'slug', 'is_active']),
+                    'cuisines' => $detail?->cuisines->map(fn ($cuisine) => $cuisine->only(['id', 'name', 'slug', 'is_active']))->all() ?? [],
+                ],
                 'photos' => $place->photos()
                     ->orderBy('position')
                     ->get()
