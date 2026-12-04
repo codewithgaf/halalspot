@@ -33,6 +33,8 @@ async function mockCreatePage(page: Page) {
             component: 'admin/restaurants/create',
             props: {
                 provinces: ['Cebu', 'Sorsogon'],
+                cuisines: [],
+                restaurantCategories: [],
                 errors,
                 auth: { user: null, canSavePlaces: false },
                 name: 'HalalSpot',
@@ -125,6 +127,8 @@ test('province changes clear the city, submitted code and stale validation error
     ).toBeVisible();
     expect(submissions).toHaveLength(1);
     expect(submissions[0]).toEqual({
+        restaurant_category_id: '',
+        cuisine_ids_present: '1',
         name: 'Locality filter restaurant',
         description: '',
         locality_code: santaMagdalena.code,
