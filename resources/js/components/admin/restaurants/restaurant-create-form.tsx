@@ -200,6 +200,11 @@ export function RestaurantCreateForm({
 
         submissionPending.current = true;
         setSubmissionError('');
+        // An absent gallery has no cover. Sending null through FormData becomes
+        // an empty scalar, which correctly fails the server's integer rule.
+        form.transform(({ cover_photo_index, ...data }) =>
+            data.photos.length === 0 ? data : { ...data, cover_photo_index },
+        );
         form.post('/admin/restaurants', {
             forceFormData: true,
             preserveScroll: true,
@@ -523,7 +528,7 @@ export function RestaurantCreateForm({
                         {submissionError}
                     </p>
                 )}
-                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
                     <Link
                         href="/admin/restaurants"
                         onClick={(event) => {

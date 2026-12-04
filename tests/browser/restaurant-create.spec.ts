@@ -144,6 +144,250 @@ test('classification supports clear search limits removal and keyboard selection
     ).toHaveCount(5);
 });
 
+// Review regressions use refreshed reference props, as returned by the real
+// Create GET after Laravel redirects a failed Inertia submission back to it.
+test('omits the cover index when submitting a restaurant without photos', async ({
+    page,
+}) => {
+    await mockCreate(page);
+    await fillRequired(page);
+    let submitted: string | null = null;
+    await page.route('**/admin/restaurants', async (route) => {
+        submitted = route.request().postData();
+        await route.fulfill({
+            json: payload(),
+            headers: { 'X-Inertia': 'true' },
+        });
+    });
+    await page.getByRole('button', { name: 'Save private draft' }).click();
+    await expect.poll(() => submitted).not.toBeNull();
+    expect(submitted).not.toContain('name="cover_photo_index"');
+});
+
+for (const kind of ['cuisine', 'category']) {
+    test(`unavailable ${kind} remains visible and removable after refreshed validation props`, async ({
+        page,
+    }) => {
+        await mockCreate(page);
+        await fillRequired(page);
+        const category = page.getByLabel(
+            'Primary restaurant category (optional)',
+        );
+        if (kind === 'cuisine')
+            await page
+                .getByRole('checkbox', { name: 'Filipino', exact: true })
+                .check();
+        else await category.selectOption('10');
+
+        let attempts = 0;
+        let submitted = '';
+        await page.route('**/admin/restaurants', async (route) => {
+            attempts++;
+            submitted = route.request().postData() ?? '';
+            const response = payload(
+                attempts === 1
+                    ? {
+                          [kind === 'cuisine'
+                              ? 'cuisine_ids.0'
+                              : 'restaurant_category_id']:
+                              'This selection is no longer available.',
+                      }
+                    : {},
+            );
+            response.props.cuisines = cuisines.filter(
+                (option) => kind !== 'cuisine' || option.id !== 1,
+            );
+            response.props.restaurantCategories = categories.filter(
+                (option) => kind !== 'category' || option.id !== 10,
+            );
+            await route.fulfill({
+                json: response,
+                headers: { 'X-Inertia': 'true' },
+            });
+        });
+        await page.getByRole('button', { name: 'Save private draft' }).click();
+        await expect(
+            page
+                .getByRole('alert')
+                .filter({ hasText: 'This selection is no longer available.' }),
+        ).toBeVisible();
+        if (kind === 'cuisine') {
+            await expect(
+                page.getByText('1 of 5 cuisines selected.', { exact: false }),
+            ).toBeVisible();
+            await page
+                .getByRole('button', { name: /Remove unavailable cuisine/i })
+                .click();
+            await expect(
+                page.getByRole('searchbox', { name: 'Search cuisines' }),
+            ).toBeFocused();
+            await expect(
+                page.getByText('0 of 5 cuisines selected.', { exact: false }),
+            ).toBeVisible();
+        } else {
+            await expect(category.locator('option:checked')).toHaveText(
+                /Unavailable category/i,
+            );
+            await category.selectOption('');
+            await expect(category).toHaveValue('');
+        }
+        await page.getByRole('button', { name: 'Save private draft' }).click();
+        await expect.poll(() => attempts).toBe(2);
+        expect(submitted).not.toContain('name="cuisine_ids[0]"');
+        expect(submitted).toContain(
+            'name="restaurant_category_id"\r\n\r\n\r\n',
+        );
+        await expect(page.getByRole('alert')).toHaveCount(0);
+    });
+}
+
+for (const theme of ['light', 'dark']) {
+    test(`cuisine-only validation focuses search and directly describes the error in ${theme} mode`, async ({
+        page,
+    }) => {
+        await page.addInitScript(
+            (appearance) => localStorage.setItem('appearance', appearance),
+            theme,
+        );
+        await mockCreate(page);
+        await fillRequired(page);
+        await page
+            .getByRole('checkbox', { name: 'Filipino', exact: true })
+            .check();
+        await page.route('**/admin/restaurants', (route) =>
+            route.fulfill({
+                json: payload({
+                    'cuisine_ids.0': 'This cuisine is no longer active.',
+                }),
+                headers: { 'X-Inertia': 'true' },
+            }),
+        );
+        await page.getByRole('button', { name: 'Save private draft' }).click();
+        const search = page.getByRole('searchbox', { name: 'Search cuisines' });
+        await expect(search).toBeFocused();
+        await expect(search).toHaveAttribute('aria-invalid', 'true');
+        await expect(search).toHaveAccessibleDescription(
+            /This cuisine is no longer active\./,
+        );
+        await page
+            .getByRole('button', { name: 'Remove Filipino cuisine' })
+            .click();
+        await expect(search).toHaveAttribute('aria-invalid', 'false');
+        await expect(search).not.toHaveAccessibleDescription(
+            /This cuisine is no longer active\./,
+        );
+    });
+
+    for (const width of [320, 390, 1280, 1920]) {
+        test(`populated form and action focus order fit ${width}px in ${theme} mode`, async ({
+            page,
+        }, testInfo) => {
+            await page.setViewportSize({ width, height: 900 });
+            await page.addInitScript(
+                (appearance) => localStorage.setItem('appearance', appearance),
+                theme,
+            );
+            await mockCreate(page);
+            for (const cuisine of cuisines.slice(0, 5))
+                await page
+                    .getByRole('checkbox', { name: cuisine.name, exact: true })
+                    .check();
+            await expect(
+                page
+                    .getByRole('list', { name: 'Selected cuisines' })
+                    .getByRole('button'),
+            ).toHaveCount(5);
+            const names = Array.from(
+                { length: 5 },
+                (_, index) =>
+                    `restaurant-${index}-${'very-long-filename-without-spaces-'.repeat(5)}.png`,
+            );
+            await page.getByLabel('Choose restaurant photos').setInputFiles(
+                names.map((name) => ({
+                    name,
+                    mimeType: 'image/png',
+                    buffer: png,
+                })),
+            );
+            const photos = page.getByRole('region', {
+                name: 'Restaurant photos',
+            });
+            await expect(photos.getByRole('img')).toHaveCount(5);
+            await expect(
+                photos.getByText('5 of 5 photos selected'),
+            ).toBeVisible();
+            expect(
+                await page.evaluate(
+                    () =>
+                        document.documentElement.scrollWidth <=
+                        window.innerWidth,
+                ),
+            ).toBe(true);
+            for (const name of names)
+                await expect(photos.getByTitle(name)).toBeVisible();
+
+            const cancel = page.getByRole('link', {
+                name: 'Cancel',
+                exact: true,
+            });
+            const save = page.getByRole('button', {
+                name: 'Save private draft',
+            });
+            await save.scrollIntoViewIfNeeded();
+            const cancelBox = await cancel.boundingBox();
+            const saveBox = await save.boundingBox();
+            expect(cancelBox).not.toBeNull();
+            expect(saveBox).not.toBeNull();
+            if (cancelBox && saveBox) {
+                const cancelFirst =
+                    width < 640
+                        ? cancelBox.y < saveBox.y
+                        : cancelBox.x < saveBox.x;
+                const first = cancelFirst ? cancel : save;
+                const second = cancelFirst ? save : cancel;
+                const lastRemove = photos.getByRole('button', {
+                    name: `Remove ${names[4]}`,
+                    exact: true,
+                });
+                await lastRemove.focus();
+                await page.keyboard.press('Tab');
+                await expect(first).toBeFocused();
+                await page.keyboard.press('Tab');
+                await expect(second).toBeFocused();
+            }
+            await photos
+                .getByRole('radio', { name: 'Cover photo' })
+                .nth(2)
+                .check();
+            await photos
+                .getByRole('button', {
+                    name: `Remove ${names[2]}`,
+                    exact: true,
+                })
+                .click();
+            await expect(
+                photos.getByRole('radio', { name: 'Cover photo' }).first(),
+            ).toBeChecked();
+            await expect(
+                photos
+                    .getByRole('radio', { name: 'Cover photo' })
+                    .filter({ visible: true }),
+            ).toHaveCount(4);
+            expect(
+                await page.evaluate(
+                    () =>
+                        document.documentElement.scrollWidth <=
+                        window.innerWidth,
+                ),
+            ).toBe(true);
+            await page.screenshot({
+                path: testInfo.outputPath(`populated-${width}-${theme}.png`),
+                fullPage: true,
+            });
+        });
+    }
+}
+
 test('form preserves location photos and classification across server errors and prevents repeated submissions', async ({
     page,
 }) => {

@@ -133,8 +133,8 @@ test('province changes clear the city, submitted code and stale validation error
         description: '',
         locality_code: santaMagdalena.code,
         address: '',
-        cover_photo_index: '',
     });
+    expect(submissions[0]).not.toHaveProperty('cover_photo_index');
 
     await province.selectOption('Cebu');
     await expect(city).toHaveValue('');

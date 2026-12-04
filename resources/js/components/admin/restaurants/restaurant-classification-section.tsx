@@ -38,6 +38,19 @@ export function RestaurantClassificationSection({
         cuisine.name.toLowerCase().includes(query.trim().toLowerCase()),
     );
     const atLimit = cuisineIds.length >= 5;
+    const categoryUnavailable =
+        categoryId !== null &&
+        !categories.some((option) => option.id === categoryId);
+    const hasUnavailableCuisines = cuisineIds.some(
+        (id) => !cuisines.some((option) => option.id === id),
+    );
+    const cuisineDescription = [
+        'cuisine-count',
+        cuisineError ? 'cuisines-error' : null,
+        hasUnavailableCuisines ? 'cuisines-unavailable' : null,
+    ]
+        .filter(Boolean)
+        .join(' ');
 
     function toggle(id: number) {
         if (cuisineIds.includes(id)) {
@@ -88,17 +101,37 @@ export function RestaurantClassificationSection({
                     }
                     aria-invalid={Boolean(categoryError)}
                     aria-describedby={
-                        categoryError ? 'category-error' : undefined
+                        [
+                            categoryError ? 'category-error' : null,
+                            categoryUnavailable ? 'category-unavailable' : null,
+                        ]
+                            .filter(Boolean)
+                            .join(' ') || undefined
                     }
                     className="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-emerald-500 dark:border-slate-500 dark:bg-[#12251d]"
                 >
                     <option value="">Unclassified</option>
+                    {categoryUnavailable && (
+                        <option value={categoryId ?? ''} disabled>
+                            Unavailable category (ID {categoryId})
+                        </option>
+                    )}
                     {categories.map((category) => (
                         <option key={category.id} value={category.id}>
                             {category.name}
                         </option>
                     ))}
                 </select>
+                {categoryUnavailable && (
+                    <p
+                        id="category-unavailable"
+                        role="status"
+                        className="text-sm text-slate-600 dark:text-slate-400"
+                    >
+                        This category is no longer available. Choose
+                        Unclassified or select another category.
+                    </p>
+                )}
                 {categoryError && (
                     <p
                         id="category-error"
@@ -112,7 +145,7 @@ export function RestaurantClassificationSection({
 
             <fieldset
                 className="min-w-0 space-y-3"
-                aria-describedby={`cuisine-count${cuisineError ? ' cuisines-error' : ''}`}
+                aria-describedby={cuisineDescription}
             >
                 <legend className="text-sm font-semibold">
                     Cuisines (optional)
@@ -127,6 +160,16 @@ export function RestaurantClassificationSection({
                         ? ' Remove a cuisine to select another.'
                         : ' Choose up to five.'}
                 </p>
+                {hasUnavailableCuisines && (
+                    <p
+                        id="cuisines-unavailable"
+                        role="status"
+                        className="text-sm text-slate-600 dark:text-slate-400"
+                    >
+                        Some selected cuisines are no longer available. Remove
+                        them before saving.
+                    </p>
+                )}
 
                 {cuisineIds.length > 0 && (
                     <ul
@@ -137,8 +180,8 @@ export function RestaurantClassificationSection({
                             const cuisine = cuisines.find(
                                 (option) => option.id === id,
                             );
-                            return cuisine ? (
-                                <li key={id}>
+                            return (
+                                <li key={id} className="max-w-full min-w-0">
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -146,17 +189,22 @@ export function RestaurantClassificationSection({
                                             toggle(id);
                                             searchRef.current?.focus();
                                         }}
-                                        aria-label={`Remove ${cuisine.name} cuisine`}
-                                        className="min-h-11 max-w-full rounded-full border-emerald-200 text-emerald-800 dark:border-emerald-800 dark:text-emerald-300"
+                                        aria-label={
+                                            cuisine
+                                                ? `Remove ${cuisine.name} cuisine`
+                                                : `Remove unavailable cuisine (ID ${id})`
+                                        }
+                                        className="h-auto min-h-11 max-w-full rounded-full border-emerald-200 text-left whitespace-normal text-emerald-800 dark:border-emerald-800 dark:text-emerald-300"
                                     >
-                                        {cuisine.name}
+                                        {cuisine?.name ??
+                                            `Unavailable cuisine (ID ${id})`}
                                         <X
                                             className="size-4"
                                             aria-hidden="true"
                                         />
                                     </Button>
                                 </li>
-                            ) : null;
+                            );
                         })}
                     </ul>
                 )}
@@ -170,7 +218,7 @@ export function RestaurantClassificationSection({
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="e.g. Filipino or Middle Eastern"
                     className="min-h-11 border-slate-300 dark:border-slate-500"
-                    aria-describedby="cuisine-count"
+                    aria-describedby={cuisineDescription}
                     aria-invalid={Boolean(cuisineError)}
                 />
 
