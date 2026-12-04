@@ -140,20 +140,115 @@ test('persisted photos use an icon removal trigger inside the thumbnail', async 
 test('permanent deletion dialog is centered and describes the consequence', async ({
     page,
 }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await mount(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    const state = await mount(page);
+
+    const backgroundControl = page.locator(
+        'button[aria-label="Set photo 2 as cover"]',
+    );
+
+    await expect(backgroundControl).toBeEnabled();
+
+    let coverRequests = 0;
+
+    await page.route(
+        '**/admin/restaurants/42/photos/102/cover',
+        async (route) => {
+            coverRequests++;
+
+            await route.fulfill({
+                json: state,
+                headers: { 'X-Inertia': 'true' },
+            });
+        },
+    );
+
+    await backgroundControl.evaluate((element) => {
+        const button = element as HTMLButtonElement;
+
+        button.dataset.qaClicks = '0';
+
+        button.addEventListener('click', () => {
+            button.dataset.qaClicks = String(
+                Number(button.dataset.qaClicks) + 1,
+            );
+        });
+    });
+
     await page
-        .getByRole('button', { name: 'Remove photo 1', exact: true })
+        .getByRole('button', {
+            name: 'Remove photo 1',
+            exact: true,
+        })
         .click();
+
     const dialog = page.getByRole('dialog', {
         name: 'Remove restaurant photo?',
     });
+
+    await expect(dialog).toBeVisible();
+
     const box = await dialog.boundingBox();
-    expect(Math.abs(box!.x + box!.width / 2 - 195)).toBeLessThan(2);
+
+    expect(box).not.toBeNull();
+
+    expect(Math.abs(box!.x + box!.width / 2 - 640)).toBeLessThan(2);
     expect(Math.abs(box!.y + box!.height / 2 - 450)).toBeLessThan(2);
+
     await expect(dialog).toHaveAccessibleDescription(
         /permanently removed.*cannot be undone/,
     );
+
+    const backgroundBox = await backgroundControl.boundingBox();
+
+    expect(backgroundBox).not.toBeNull();
+
+    const clickX = backgroundBox!.x + backgroundBox!.width / 2;
+    const clickY = backgroundBox!.y + backgroundBox!.height / 2;
+
+    expect(clickX).toBeGreaterThanOrEqual(0);
+    expect(clickX).toBeLessThan(1280);
+    expect(clickY).toBeGreaterThanOrEqual(0);
+    expect(clickY).toBeLessThan(900);
+
+    expect(
+        clickX < box!.x ||
+            clickX > box!.x + box!.width ||
+            clickY < box!.y ||
+            clickY > box!.y + box!.height,
+    ).toBe(true);
+
+    const originalUrl = page.url();
+
+    await page.mouse.click(clickX, clickY);
+
+    await expect(dialog).toBeVisible();
+    await expect(backgroundControl).toHaveAttribute('data-qa-clicks', '0');
+
+    expect(coverRequests).toBe(0);
+    expect(page.url()).toBe(originalUrl);
+
+    await dialog
+        .getByRole('button', {
+            name: 'Cancel',
+            exact: true,
+        })
+        .click();
+
+    await expect(dialog).toBeHidden();
+
+    await expect(
+        page
+            .getByRole('region', {
+                name: 'Existing restaurant photos',
+            })
+            .getByRole('img'),
+    ).toHaveCount(2);
+
+    await expect(backgroundControl).toBeEnabled();
+
+    expect(coverRequests).toBe(0);
 });
 
 async function mountGallery(page: Page) {

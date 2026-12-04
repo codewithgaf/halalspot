@@ -12,6 +12,102 @@ Acceptance Traceability assignment. All 33 are reconciled below; the missing
 definitions/truncated-assignment blocker is removed. Evidence gaps and founder
 manual acceptance remain distinct and are not reported as passed.
 
+## Final local acceptance — R05 and automated evidence closure
+
+Date: 2026-12-04.
+
+Starting checkpoint:
+`3762e5d1cafd363f7c61840d9364be5cdcf893bb`.
+
+Branch: `feat/ui2f3-restaurant-edit`.
+
+### Founder manual acceptance
+
+The founder reported all 44 R05 manual acceptance checks passing,
+with no additional comments.
+
+| Acceptance group                           | Passed | Total |
+| ------------------------------------------ | -----: | ----: |
+| A — Visual presentation                    |      6 |     6 |
+| B — Confirmation modal                     |      9 |     9 |
+| C — Persisted photo operations             |     12 |    12 |
+| D — Failure recovery and operation guards  |      7 |     7 |
+| E — Restaurant details and classifications |     10 |    10 |
+| Total                                      |     44 |    44 |
+
+R05 covers the founder's actual local authenticated browser workflow,
+including persisted photo operations and preservation of unsaved
+restaurant details and classifications.
+
+These are founder-reported manual results, not independently
+executed automated tests.
+
+### Remaining evidence gaps
+
+- EDP-01: Founder visual acceptance completed through R05.
+- EDP-12: T3 now attempts a real browser pointer click on a
+  background cover-selection control while the modal is open.
+  The test verifies viewport coordinates, modal exclusion,
+  zero background click events, zero cover requests, unchanged
+  URL, retained gallery count and restored controls after Cancel.
+- EDP-26: T10 now verifies the original displayed cover immediately
+  after a simulated HTTP 500 response and before retry. Assertions
+  cover a single Cover badge, selected-card styling, the rejected
+  target remaining unselected, displayed photo order and retained
+  unsaved fields.
+
+### Final browser and quality verification
+
+| Verification                   | Result                                 |
+| ------------------------------ | -------------------------------------- |
+| EDP-12 targeted Chromium test  | 1 passed                               |
+| EDP-26 targeted Chromium test  | 1 passed                               |
+| Full Chromium regression suite | 325 passed; 0 failed; 0 skipped        |
+| Full browser suite duration    | 2.1 minutes                            |
+| Project formatting             | 182 files passed                       |
+| Project linting                | 166 files passed; 0 warnings or errors |
+| Git diff whitespace check      | Passed                                 |
+
+The final automated changes extend two existing test functions.
+No new test functions were added.
+
+Application source, schema, authorization, dependencies and
+storage infrastructure were not changed during this final
+test-only refinement.
+
+### Historical verification retained
+
+The earlier implementation verification at `99c7ac2` remains
+historical evidence:
+
+- Default PHP: 511 passed, 18 expected PostgreSQL-only skips,
+  3,309 assertions.
+- PostgreSQL: 529 passed, 3,372 assertions.
+- Production build passed.
+- Authenticated modal positioning: 144 measurements with zero
+  maximum centering error across the recorded scrollbar modes.
+
+These gates and the separate 144-measurement audit were not
+independently rerun as complete verification exercises during
+the final test-only refinement.
+
+### Remaining limitations
+
+The new photo failure tests use mocked Inertia responses.
+The photo-order assertion verifies displayed alternative-text
+labels rather than unique persisted image identities.
+
+Automated real persisted-media browser integration remains
+limited by the shared local media disk. Existing backend
+fake-storage coverage and founder manual acceptance provide
+complementary evidence.
+
+Formal accessibility compliance, dedicated screen-reader testing
+and cross-browser verification are not claimed.
+
+GitHub CI, merge authorization and deployment remain separate
+gates. UI.2F.4 has not been started.
+
 ## Final outstanding findings — after 74f448c
 
 This follow-up starts from clean `74f448c7b2ebed837b3551a883594f52dd840793`

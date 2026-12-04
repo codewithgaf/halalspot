@@ -651,6 +651,25 @@ test('upload, cover and removal refreshes retain all unsaved fields and selectio
             .getByRole('img'),
     ).toHaveCount(3);
     await assertUnsaved();
+    const gallery = page.getByRole('region', {
+        name: 'Existing restaurant photos',
+    });
+
+    const photoCards = gallery.locator('figure');
+
+    const originalPhotoOrder = await gallery
+        .getByRole('img')
+        .evaluateAll((images) =>
+            images.map((image) => image.getAttribute('alt')),
+        );
+
+    await expect(photoCards).toHaveCount(3);
+
+    await expect(
+        photoCards.first().getByText('Cover', { exact: true }),
+    ).toBeVisible();
+
+    await expect(photoCards.first()).toHaveClass(/border-emerald-500/);
     let covers = 0;
     await page.route(
         '**/admin/restaurants/42/photos/102/cover',
@@ -676,6 +695,42 @@ test('upload, cover and removal refreshes retain all unsaved fields and selectio
         'Unable to change the cover',
     );
     await assertUnsaved();
+    expect(covers).toBe(1);
+
+    await expect(photoCards).toHaveCount(3);
+
+    await expect(gallery.getByText('Cover', { exact: true })).toHaveCount(1);
+
+    await expect(
+        photoCards.first().getByText('Cover', { exact: true }),
+    ).toBeVisible();
+
+    await expect(
+        photoCards.first().getByText('Cover photo', { exact: true }),
+    ).toBeVisible();
+
+    await expect(photoCards.first()).toHaveClass(/border-emerald-500/);
+
+    await expect(
+        photoCards.nth(1).getByText('Cover', { exact: true }),
+    ).toHaveCount(0);
+
+    await expect(photoCards.nth(1)).not.toHaveClass(/border-emerald-500/);
+
+    await expect(
+        gallery.getByRole('button', {
+            name: 'Set photo 2 as cover',
+            exact: true,
+        }),
+    ).toBeEnabled();
+
+    expect(
+        await gallery
+            .getByRole('img')
+            .evaluateAll((images) =>
+                images.map((image) => image.getAttribute('alt')),
+            ),
+    ).toEqual(originalPhotoOrder);
     await page.getByRole('button', { name: 'Set photo 2 as cover' }).click();
     await expect(page.locator('figure').nth(1)).toContainText('Cover photo');
     await assertUnsaved();

@@ -10,6 +10,26 @@ Implemented locally on `feat/ui2f3-restaurant-edit`, starting from clean `main` 
 found. Authentication, policies, classification transactions, routes, schema and
 application shell are unchanged. No dependencies were added.
 
+## Final local acceptance update — 2026-12-04
+
+The founder completed R05 manual acceptance at commit
+`3762e5d1cafd363f7c61840d9364be5cdcf893bb`, reporting 44/44
+passing checks with no additional comments.
+
+The final test-only refinement strengthens EDP-12 background pointer
+protection and EDP-26 failed-cover preservation in the existing
+Playwright workflows.
+
+Both targeted tests passed, followed by the complete Chromium
+regression suite: 325 passed, zero failures and zero skips.
+
+These results supersede earlier pending founder visual and local
+persisted-media acceptance statements within the completed R05 scope.
+
+Historical implementation results below remain unchanged. See
+[photo refinement acceptance](restaurant-edit-photo-refinement.md)
+for final evidence and remaining limitations.
+
 ## Architecture and behavior
 
 `RestaurantDetailsSection` shares typed presentation, labels, counters, field
