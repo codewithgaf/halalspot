@@ -4,10 +4,17 @@ import { resolve } from 'node:path';
 
 test.use({ permissions: ['local-network-access'] });
 
-function fixture(action: 'otp' | 'deactivate' | 'restore' | 'draft') {
+function fixture(
+    action: 'otp' | 'deactivate' | 'restore' | 'draft' | 'taxonomy',
+    taxonomy?: { category_active: boolean; cuisine_active: boolean },
+) {
     return execFileSync(
         'php',
-        ['tests/browser/support/restaurant-smoke.php', action],
+        [
+            'tests/browser/support/restaurant-smoke.php',
+            action,
+            ...(taxonomy ? [JSON.stringify(taxonomy)] : []),
+        ],
         {
             encoding: 'utf8',
             env: {
@@ -49,6 +56,7 @@ test('real administrator completes MFA recovers unavailable classifications and 
         .click();
     await expect(page).toHaveURL(/\/admin\/restaurants\/create$/);
 
+    const taxonomy = JSON.parse(fixture('taxonomy'));
     try {
         await page.goto('/admin/restaurants/create');
         await page
@@ -118,6 +126,7 @@ test('real administrator completes MFA recovers unavailable classifications and 
             await guest.close();
         }
     } finally {
-        fixture('restore');
+        fixture('restore', taxonomy);
     }
+    expect(JSON.parse(fixture('taxonomy'))).toEqual(taxonomy);
 });

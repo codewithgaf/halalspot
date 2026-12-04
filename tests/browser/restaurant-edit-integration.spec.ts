@@ -3,13 +3,24 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
 test.use({ permissions: ['local-network-access'] });
+test.describe.configure({ mode: 'serial' });
 
 function fixture(
-    action: 'otp' | 'edit-fixture' | 'edit-state' | 'edit-restore',
+    action:
+        | 'otp'
+        | 'edit-fixture'
+        | 'edit-state'
+        | 'edit-restore'
+        | 'edit-taxonomy',
+    taxonomy?: { category_active: boolean; cuisine_active: boolean },
 ) {
     return execFileSync(
         'php',
-        ['tests/browser/support/restaurant-smoke.php', action],
+        [
+            'tests/browser/support/restaurant-smoke.php',
+            action,
+            ...(taxonomy ? [JSON.stringify(taxonomy)] : []),
+        ],
         {
             encoding: 'utf8',
             env: {
@@ -31,9 +42,10 @@ test('real administrator MFA edits, retains inactive assignments and explicitly 
     page,
     browser,
 }) => {
-    const id = Number(fixture('edit-fixture'));
-    const original = JSON.parse(fixture('edit-state'));
+    const taxonomy = JSON.parse(fixture('edit-taxonomy'));
     try {
+        const id = Number(fixture('edit-fixture'));
+        const original = JSON.parse(fixture('edit-state'));
         await page.goto('/login');
         await page
             .getByRole('textbox', { name: 'Email address' })
@@ -154,6 +166,44 @@ test('real administrator MFA edits, retains inactive assignments and explicitly 
             await guest.close();
         }
     } finally {
-        fixture('edit-restore');
+        fixture('edit-restore', taxonomy);
+    }
+    expect(JSON.parse(fixture('edit-taxonomy'))).toEqual(taxonomy);
+});
+
+test('taxonomy cleanup restores prior inactive assignments even after a failed workflow', () => {
+    const original = JSON.parse(fixture('edit-taxonomy'));
+    try {
+        fixture('edit-fixture');
+        const before = JSON.parse(fixture('edit-taxonomy'));
+        expect(before).toEqual({
+            category_active: false,
+            cuisine_active: false,
+        });
+        expect(() => {
+            try {
+                fixture('edit-fixture');
+                throw new Error('Simulated workflow failure');
+            } finally {
+                fixture('edit-restore', before);
+            }
+        }).toThrow('Simulated workflow failure');
+        expect(JSON.parse(fixture('edit-taxonomy'))).toEqual(before);
+        for (const states of [
+            { category_active: true, cuisine_active: false },
+            { category_active: false, cuisine_active: true },
+            { category_active: true, cuisine_active: true },
+        ]) {
+            fixture('edit-restore', states);
+            const snapshot = JSON.parse(fixture('edit-taxonomy'));
+            try {
+                fixture('edit-fixture');
+            } finally {
+                fixture('edit-restore', snapshot);
+            }
+            expect(JSON.parse(fixture('edit-taxonomy'))).toEqual(states);
+        }
+    } finally {
+        fixture('edit-restore', original);
     }
 });
