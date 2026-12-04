@@ -18,6 +18,8 @@ type Props = {
     label?: string;
     onSelect?: (city: City | null) => void;
     provinceFilter?: string;
+    helpText?: string;
+    placeholder?: string;
 };
 
 type CitySearchResponse = {
@@ -45,6 +47,8 @@ export default function LocalityAutocomplete({
     label = 'Current city or municipality (optional)',
     onSelect,
     provinceFilter,
+    helpText = 'Only recognized Philippine cities and municipalities are supported. Your selected locality is private by default.',
+    placeholder = 'Search for your city',
 }: Props) {
     const listboxId = useId();
     const inputId = useId();
@@ -263,8 +267,9 @@ export default function LocalityAutocomplete({
                                 : undefined
                         }
                         aria-invalid={Boolean(error)}
+                        aria-describedby={`${inputId}-help${error ? ` ${inputId}-error` : ''}`}
                         autoComplete="off"
-                        placeholder="Search for your city"
+                        placeholder={placeholder}
                         value={query}
                         className="pr-10 pl-10"
                         onChange={(event) =>
@@ -410,11 +415,10 @@ export default function LocalityAutocomplete({
                       : ''}
             </div>
 
-            <InputError message={error} />
+            <InputError id={`${inputId}-error`} role="alert" message={error} />
 
-            <p className="text-xs text-muted-foreground">
-                Only recognized Philippine cities and municipalities are
-                supported. Your selected locality is private by default.
+            <p id={`${inputId}-help`} className="text-xs text-muted-foreground">
+                {helpText}
             </p>
         </div>
     );

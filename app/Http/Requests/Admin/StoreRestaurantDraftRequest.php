@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Place;
+use App\Services\RestaurantClassification;
 use App\Support\PhilippineLocalityDirectory;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,6 +18,10 @@ class StoreRestaurantDraftRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if ($this->boolean('cuisine_ids_present') && ! $this->exists('cuisine_ids')) {
+            $this->merge(['cuisine_ids' => []]);
+        }
+
         foreach (['name', 'city'] as $field) {
             if (is_string($this->input($field))) {
                 $this->merge([
@@ -27,11 +32,12 @@ class StoreRestaurantDraftRequest extends FormRequest
     }
 
     /**
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
         return [
+            ...app(RestaurantClassification::class)->rules(),
             'name' => ['required', 'string', 'max:255'],
             'city' => ['required_without:locality_code', 'string', 'max:150'],
 

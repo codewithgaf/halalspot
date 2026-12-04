@@ -2647,6 +2647,8 @@ test('UX-003 sidebar has one restaurant entry, active routes and preserved works
                 component: 'admin/restaurants/create',
                 props: {
                     provinces: [],
+                    cuisines: [],
+                    restaurantCategories: [],
                     errors: {},
                     auth: { user: null, canSavePlaces: false },
                     name: 'HalalSpot',
