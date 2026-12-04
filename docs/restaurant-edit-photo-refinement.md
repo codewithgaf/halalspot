@@ -11,6 +11,123 @@ for” in section 6. The remainder was requested. This implementation covers the
 11 explicit founder-approved refinements and the requirements present in the
 received sections; additional instructions remain pending.
 
+## Final outstanding findings — after 74f448c
+
+This follow-up starts from clean `74f448c7b2ebed837b3551a883594f52dd840793`
+on the existing feature branch. P01-R06 positioning, EDT-R02 category descriptions
+and EDT-R04 taxonomy restoration are preserved. There is no application backend,
+schema, dependency, authentication, storage infrastructure or global layout change.
+
+### R01 and R02 — icon and consequences
+
+The native modal now includes a red Lucide Trash2 icon in a subtle destructive
+tint above its heading. The icon is decorative and explicitly aria-hidden.
+The permanent deletion warning remains associated with the dialog. Additional
+context is based on current persisted photo props:
+
+- Cover removal with other photos: “The first remaining photo will become the cover.”
+- Final-photo removal: “No cover photo will remain until you upload another photo.”
+- Other non-cover removal: no additional cover warning.
+
+Context and recovery messages have unique IDs included in the native dialog's
+accessible description. Backend behavior was verified in the existing controller
+and three actual fake-storage feature tests: non-cover deletion compacts positions,
+cover deletion promotes the first remaining record ordered by position, and final
+photo deletion leaves an empty gallery. No fallback behavior was modified.
+
+### R03 — uncertain removal and authoritative reconciliation
+
+A network interruption, cancelled request or unexpected HTTP response does not
+prove that deletion rolled back. The component retains uncertainty across modal
+Cancel/reopen and offers **Check photo status**, rather than another DELETE.
+That action uses the existing `router.reload({ only: ['restaurant'], fresh: true })`.
+Inertia preserves component state and scroll, bypasses matching cached prefetch
+responses and sends the existing no-cache refresh request. It does not reset the
+parent form, editable classifications or the frozen initial comparison baseline.
+
+A successful refresh that still contains the target enables a separate explicit
+Remove photo confirmation; it never retries deletion automatically. If the target
+is absent, the authoritative gallery is rendered, the modal closes and existing
+parent focus recovery selects a remaining gallery control or the upload input.
+Cover replacement comes from server props. A failed refresh retains uncertainty,
+keeps the modal recoverable and permits checking again without issuing DELETE.
+The same synchronous operation coordination blocks conflicting saves/photos while
+deleting or checking, then restores controls. Safe feedback never renders raw
+response diagnostics. Known Laravel validation errors retain ordinary retry.
+
+The two pre-existing mocked network-retry scenarios were extended to include and
+assert the mandatory GET check, preserving their original gallery, cover, form
+state, count and focus assertions. The accepted viewport positioning and native
+keyboard behavior were not reimplemented or replaced.
+
+### R04 — EDP traceability source still required
+
+The received P01 attachment ends in section 6 and contains no EDP-01–33 criteria.
+Repository and supplied-attachment searches found no numbered EDP list. The exact
+criteria were requested before implementation and remain pending. The existing
+11-item approved-scope table and EDT-01–24 matrix are different lists; neither is
+being relabelled or expanded into invented EDP identifiers. The truncated-assignment
+blocker remains until all 33 supplied requirements can be reconciled. R04 is not
+reported complete, and no founder manual acceptance is claimed.
+
+### New evidence and results
+
+Evidence directory: `/tmp/halalspot-ui2f3-p01-final-evidence/`.
+Genuine RED: `red-outstanding.log` records six failures before the corrections,
+including actual repeated DELETE traffic without a GET after both simulated
+pre-commit and post-commit network loss. GREEN: the same six tests passed in
+`green-outstanding-first.log`; expanded coverage then passed 77 focused browser
+tests (`targeted-browser.log`). Backend fallback: three passed, 41 assertions
+(`backend-fallback.log`).
+
+The added cases cover lost responses before commit, after commit, after the final
+photo, HTTP response failure after commit, network/HTTP reconciliation failures,
+explicit retry, no repeated DELETE after confirmed absence, cover fallback, empty
+state/focus recovery, operation guards, unsaved fields/classifications and exact
+PATCH omission after returning to the original category/cuisine baseline.
+Transport/commit outcomes are simulated in browser fixtures; the existing backend
+fake-storage tests exercise actual persistence and cover fallback. Real
+persisted-media manual acceptance remains explicitly pending.
+
+Updated light/dark 390px and 1280px screenshots:
+`modal-cover-{width}-{theme}.png`, `modal-final-{width}-{theme}.png`, and
+`modal-uncertain-{width}-{theme}.png`. Existing authenticated scrollbar regression
+tests run unchanged; their new captures use the `final` phase so prior R06
+before/after evidence is retained.
+
+Current full verification (all completed with exit code 0):
+
+| Gate                                                                   | Actual result                                                                                             | Evidence                                                        |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `composer ci:check`                                                    | Formatting/lint/TypeScript/Pint/PHPStan pass; 511 default PHP passes, 18 expected skips; 3,309 assertions | `final-ci.log`                                                  |
+| `composer test:pgsql`                                                  | 529 passed, 3,372 assertions; identity safety check passed                                                | `final-pgsql.log`                                               |
+| `npm run test:e2e`                                                     | 325 Chromium tests passed, including the unchanged real authenticated scrollbar regression                | `final-browser.log`                                             |
+| `npm run build`                                                        | Production build passed                                                                                   | `final-build.log`                                               |
+| Final formatting/lint, accepted-fix preservation and range diff checks | Passed; final ranges recorded in handoff                                                                  | `final-check.log`, `preservation-checks.json`, `final-git.json` |
+
+The unchanged authenticated centering workflow also passed in overlay mode
+(two tests). Fresh classic and overlay captures contain 144 measurements with
+zero maximum horizontal/vertical error (`final-centering-summary.json`).
+
+The full gates ran sequentially, including default PHP before PostgreSQL.
+No new PHP skips or browser skips were introduced. Existing optional font/tooling
+notices remain. Preservation checks confirm the accepted category/taxonomy fixes,
+authenticated regression test, application backend, schema, auth, storage,
+dependencies and global layout are unchanged from 74f448c; the native viewport
+positioning class list is identical.
+
+| Outstanding finding     | Status                                         | Traceability                                                                                                           |
+| ----------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| R01 modal icon          | Implemented; automated checks pass             | Three icon/consequence cases and updated modal screenshots                                                             |
+| R02 contextual warnings | Implemented; automated and backend checks pass | Cover/non-cover/final dialog descriptions; actual fallback feature tests                                               |
+| R03 uncertain deletion  | Implemented; automated checks pass             | Four pre/post-commit outcomes, two failed-refresh modes, existing updated retry cases, frozen-baseline PATCH assertion |
+| R04 EDP-01–33 matrix    | Pending exact criterion definitions            | `documentation-gap.json`; criteria requested; truncated-assignment blocker retained                                    |
+
+Real persisted-media manual acceptance remains pending. This is a local engineering
+handoff of R01–R03 and an explicit R04 input gap, not a claim that all 33 EDP
+requirements or all four findings are complete. Nothing was pushed, merged or
+deployed; UI.2F.4 was not started.
+
 ## P01-R06 — authenticated runtime modal reconciliation
 
 R06 starts at `96d2831758b6fe4097d0daf0451d36ff7ad36563`. The original P01
