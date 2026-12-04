@@ -373,6 +373,10 @@ export function RestaurantEditForm({
                                             restaurantId={restaurant.id}
                                             photoId={photo.id}
                                             position={photo.position}
+                                            isCover={photo.is_cover}
+                                            photoCount={
+                                                restaurant.photos.length
+                                            }
                                             disabled={busy}
                                             onMutationStart={beginPhoto}
                                             onMutationFinish={finishOperation}

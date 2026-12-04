@@ -709,6 +709,13 @@ test('upload, cover and removal refreshes retain all unsaved fields and selectio
         'Connection interrupted',
     );
     await dialog
+        .getByRole('button', { name: 'Check photo status', exact: true })
+        .click();
+    await expect(dialog.getByRole('alert')).toContainText(
+        'still in the gallery',
+    );
+    expect(removals).toBe(1);
+    await dialog
         .getByRole('button', { name: 'Remove photo', exact: true })
         .click();
     await expect(dialog).toBeHidden();

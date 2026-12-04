@@ -502,7 +502,14 @@ for (const theme of ['light', 'dark'])
                 'Connection interrupted',
             );
             expect(deletions).toBe(1);
+            const checkStatus = dialog.getByRole('button', {
+                name: 'Check photo status',
+                exact: true,
+            });
+            await expect(checkStatus).toBeEnabled();
+            await checkStatus.click();
             await expect(confirm).toBeEnabled();
+            expect(deletions).toBe(1);
             await expect(
                 page
                     .getByRole('region', { name: 'Existing restaurant photos' })
