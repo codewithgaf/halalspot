@@ -53,7 +53,7 @@ export function RestaurantPhotoCard({
                 {isCover && (
                     <span
                         aria-hidden="true"
-                        className="absolute top-2 left-2 rounded-full bg-emerald-700 px-2 py-1 text-[10px] font-semibold text-white"
+                        className="absolute top-2 left-2 rounded-full bg-emerald-700 px-1.5 py-1 text-[10px] font-semibold text-white"
                     >
                         Cover
                     </span>
