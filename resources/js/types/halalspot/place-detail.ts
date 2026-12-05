@@ -10,6 +10,7 @@ export type PlaceDetail = {
     latitude: string | null;
     longitude: string | null;
     imageUrl: string | null;
+    reportsEnabled?: boolean;
     photos?: { id: number; url: string }[];
     category?: string | null;
     cuisines?: string[];

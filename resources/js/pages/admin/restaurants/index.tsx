@@ -17,6 +17,7 @@ export default function RestaurantDirectory({
     restaurants,
     filters,
     stats,
+    canReviewReports = false,
 }: RestaurantDirectoryProps) {
     const [search, setSearch] = useState(filters.search);
 
@@ -203,6 +204,26 @@ export default function RestaurantDirectory({
                         Create restaurant
                     </Link>
                 </header>
+
+                <nav
+                    aria-label="Restaurant trust management"
+                    className="flex flex-wrap gap-4 text-sm font-semibold text-emerald-700 dark:text-emerald-400"
+                >
+                    <Link
+                        href="/admin/halal-attention"
+                        className="inline-flex min-h-11 items-center underline"
+                    >
+                        Evidence attention and renewals
+                    </Link>
+                    {canReviewReports && (
+                        <Link
+                            href="/admin/halal-reports"
+                            className="inline-flex min-h-11 items-center underline"
+                        >
+                            Private halal reports
+                        </Link>
+                    )}
+                </nav>
 
                 <RestaurantStats
                     stats={stats}

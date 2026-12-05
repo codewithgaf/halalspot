@@ -1,3 +1,4 @@
+import { RestaurantHalalStatus } from './restaurant-halal-status';
 import { Link } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
 import { RestaurantPhotoThumbnail } from './restaurant-photo-thumbnail';
@@ -89,6 +90,13 @@ export function RestaurantTable({ restaurants }: Props) {
                                 <RestaurantPublicationStatus
                                     status={restaurant.publication_status}
                                 />
+                                {restaurant.effective_halal_status && (
+                                    <RestaurantHalalStatus
+                                        status={
+                                            restaurant.effective_halal_status
+                                        }
+                                    />
+                                )}
                             </td>
 
                             <td className="px-4 py-3 text-right">

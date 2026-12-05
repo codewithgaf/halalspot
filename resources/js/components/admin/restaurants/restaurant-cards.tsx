@@ -1,3 +1,4 @@
+import { RestaurantHalalStatus } from './restaurant-halal-status';
 import { Link } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
 import { RestaurantDraftAction } from './restaurant-draft-action';
@@ -54,6 +55,11 @@ export function RestaurantCards({ restaurants }: Props) {
                         <RestaurantPublicationStatus
                             status={restaurant.publication_status}
                         />
+                        {restaurant.effective_halal_status && (
+                            <RestaurantHalalStatus
+                                status={restaurant.effective_halal_status}
+                            />
+                        )}
                     </div>
                 </li>
             ))}

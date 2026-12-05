@@ -22,3 +22,7 @@ Founder approved the proposed business-document-only intake and access rules and
 ## Remaining gates
 
 Actual issuer verification and reviewer appointments; qualified declaration advisory review; retention/hold/backup execution procedure; reminders/report operations and public integration acceptance; migration/backup/release approval. Authoritative sources being approved does not mean any issuer or certificate was verified.
+
+## Subsequent report-policy approval
+
+On 2026-12-05 the founder explicitly approved docs/v1.1/report-privacy-proposal.md (HS-REPORTS-001-v1): no stored reporter identity/contact/IP or attachments, private MFA-protected staff review and 12-month retention after resolution, subject to the operational hold/erasure process. The report collection gate may now use this approved version; this does not approve automatic destructive deletion or production release.

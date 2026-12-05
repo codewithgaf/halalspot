@@ -1,3 +1,4 @@
+import { EvidenceReportForm } from '@/components/halalspot/evidence-report-form';
 import { RestaurantSaveAction } from '@/components/halalspot/restaurant-save-action';
 import { HalalClassification } from '@/components/halalspot/halal-classification';
 import { Head, Link } from '@inertiajs/react';
@@ -154,6 +155,10 @@ export default function RestaurantShow({ place }: RestaurantShowProps) {
                             </section>
                         )}
                         <RestaurantSaveAction place={place} />
+                        <EvidenceReportForm
+                            placeId={place.id}
+                            enabled={place.reportsEnabled ?? false}
+                        />
 
                         <section aria-labelledby="about-heading">
                             <h2

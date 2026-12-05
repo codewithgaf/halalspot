@@ -57,6 +57,11 @@ class PlacePolicy
             || $this->reviewHalalEvidence($user, $place);
     }
 
+    public function reviewReports(User $user): bool
+    {
+        return $user->account_status === 'active' && $user->hasRole('administrator') && $user->can('reports.moderate');
+    }
+
     public function delete(User $user, Place $place): bool
     {
         return false;

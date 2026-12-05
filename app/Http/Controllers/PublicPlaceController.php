@@ -73,6 +73,7 @@ class PublicPlaceController extends Controller
                 'cuisines' => $place->restaurantDetail?->cuisines->pluck('name')->all() ?? [],
                 'halalStatus' => $kind === 'certification' ? 'verified_certification' : 'self_declared',
                 'evidenceSummary' => $this->summary($evidence),
+                'reportsEnabled' => filled(config('halal.report_policy_version')),
             ],
         ]);
     }

@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\EvidenceAttentionController;
+use App\Http\Controllers\Admin\EvidenceReportController;
 use App\Http\Controllers\Admin\HalalIssuerController;
 use App\Http\Controllers\Admin\PlacePhotoController;
 use App\Http\Controllers\Admin\RestaurantDirectoryController;
@@ -10,6 +12,7 @@ use App\Http\Controllers\Admin\RestaurantLifecycleController;
 use App\Http\Controllers\Admin\RestaurantPhotoController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PublicEvidenceReportController;
 use App\Http\Controllers\PublicPlaceController;
 use App\Http\Controllers\PublicRestaurantPhotoController;
 use App\Http\Controllers\SavedPlaceController;
@@ -35,6 +38,9 @@ Route::get('/localities/search', [LocalitySearchController::class, 'index'])
     ->middleware('throttle:60,1')->name('public.localities.search');
 Route::get('/restaurants/{place}/photos/{photo}', [PublicRestaurantPhotoController::class, 'show'])
     ->whereNumber('place')->whereNumber('photo')->name('restaurants.photos.show');
+
+Route::post('/restaurants/{place}/halal-reports', [PublicEvidenceReportController::class, 'store'])
+    ->whereNumber('place')->middleware('throttle:halal-reports')->name('restaurants.halal-reports.store');
 
 Route::get('/restaurants/{slug}', [PublicPlaceController::class, 'show'])
     ->name('restaurants.show');
@@ -96,6 +102,11 @@ Route::middleware([
         Route::post('/halal-issuers', [HalalIssuerController::class, 'store'])->middleware('throttle:10,1')->name('halal-issuers.store');
         Route::patch('/halal-issuers/{issuer}', [HalalIssuerController::class, 'update'])
             ->whereNumber('issuer')->middleware('throttle:20,1')->name('halal-issuers.update');
+
+        Route::get('/halal-reports', [EvidenceReportController::class, 'index'])->name('halal-reports.index');
+        Route::patch('/halal-reports/{report}', [EvidenceReportController::class, 'update'])
+            ->whereNumber('report')->middleware('throttle:20,1')->name('halal-reports.update');
+        Route::get('/halal-attention', [EvidenceAttentionController::class, 'index'])->name('halal-attention.index');
 
         // Shared private place photo retrieval.
         Route::get('/places/{place}/photos/{photo}', [PlacePhotoController::class, 'show'])

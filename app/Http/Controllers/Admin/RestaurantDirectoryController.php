@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Place;
+use App\Services\Places\PublicRestaurantEligibility;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,10 @@ class RestaurantDirectoryController extends Controller
             ->restaurants()
             ->select(['id', 'name', 'city', 'publication_status'])
             ->with(['photos' => fn ($query) => $query->where('is_cover', true)])
+            ->withExists([
+                'halalEvidence as has_current_evidence' => fn ($evidence) => app(PublicRestaurantEligibility::class)->applyCurrentEvidence($evidence),
+                'halalEvidence as has_current_certification' => fn ($evidence) => app(PublicRestaurantEligibility::class)->applyCurrentEvidence($evidence, 'certification'),
+            ])
             ->when($search !== '', fn (Builder $query) => $this->applySearch($query, $search))
             ->when($status !== null, fn (Builder $query) => $query->where('publication_status', $status))
             ->orderByDesc('id')
@@ -49,6 +54,7 @@ class RestaurantDirectoryController extends Controller
                     'publication_url' => $request->user()->can('places.publish') ? route('admin.restaurants.publication.show', $place) : null,
                     'city' => $place->city,
                     'publication_status' => $place->publication_status,
+                    'effective_halal_status' => ! $place->getAttribute('has_current_evidence') ? 'unknown' : ($place->getAttribute('has_current_certification') ? 'verified_certification' : 'self_declared'),
                     'cover_photo_url' => $cover
                         ? route('admin.places.photos.show', [
                             'place' => $place->id,
@@ -81,6 +87,7 @@ class RestaurantDirectoryController extends Controller
 
         return Inertia::render('admin/restaurants/index', [
             'restaurants' => $restaurants,
+            'canReviewReports' => $request->user()->can('reviewReports', Place::class),
             'filters' => [
                 'search' => $search,
                 'status' => $status,
