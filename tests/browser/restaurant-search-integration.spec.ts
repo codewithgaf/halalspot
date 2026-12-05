@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
+    await page.request.get('/?locality=all');
     await page.goto('/');
 });
 

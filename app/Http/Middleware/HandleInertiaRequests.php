@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\PhilippineLocalityDirectory;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -38,6 +39,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'discoveryLocation' => fn () => app(PhilippineLocalityDirectory::class)->find((string) $request->session()->get('discovery.locality', '1030900000')),
             'auth' => [
                 'user' => $request->user(),
                 'canSavePlaces' => $request->user() !== null,

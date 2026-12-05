@@ -10,8 +10,8 @@ Base: `ac001858995d2f3016789366d0e60458563406b1`, local/main, origin/main and re
 | 0 Audit and baseline                  | Implemented and verified                         | See audit.md and qa.md                                                                                  |
 | 1 HAL-01A private evidence foundation | Implemented and verified (foundation)            | Public integration is stage 2; actual issuer verification/advisory gates remain                         |
 | 2 A-02B publication/geography         | Implemented and verified (provider-neutral core) | Real authoritative coordinate verification/source remains blocked; full final integration gates pending |
-| 3 DIS-01A discovery                   | Not started                                      | Server search/filtering, 12-per-page pagination, default Iligan and explicit locality selection         |
-| 4 DIS-01B details/photos              | Not started                                      | Safe public photo controller, trust summaries, all Saved Places surfaces                                |
+| 3 DIS-01A discovery                   | Implemented and verified (core)                  | Final integrated browser/static gates and representative manual QA pending                              |
+| 4 DIS-01B details/photos              | Implemented and verified (core)                  | Map/directions entry point is stage 6; final integrated gates pending                                   |
 | 5 HAL-01B lifecycle/reports           | Not started                                      | Reports, admin queue, operational expiry surfacing and ownership reassessment                           |
 | 6 MAP-01                              | Blocked on DEP-04                                | Approved provider/account, live smoke test; no live maps or routes implemented                          |
 | 7 Combined release verification       | Not started                                      | Full integrated gates, representative manual QA, remote CI after authorized push                        |

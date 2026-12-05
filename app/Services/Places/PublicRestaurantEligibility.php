@@ -49,11 +49,15 @@ class PublicRestaurantEligibility
     }
 
     /** @param Builder<RestaurantHalalEvidence> $query */
-    public function applyCurrentEvidence(Builder $query, ?string $kind = null): void
+    public function applyCurrentEvidence(Builder $query, ?string $kind = null, ?Place $place = null): void
     {
         $today = now('Asia/Manila')->toDateString();
-        $query->whereColumn('scope_fingerprint', 'places.trust_scope_fingerprint')
-            ->whereDate('valid_from', '<=', $today)->whereDate('valid_until', '>=', $today)
+        if ($place === null) {
+            $query->whereColumn('scope_fingerprint', 'places.trust_scope_fingerprint');
+        } else {
+            $query->where('scope_fingerprint', $place->trust_scope_fingerprint);
+        }
+        $query->whereDate('valid_from', '<=', $today)->whereDate('valid_until', '>=', $today)
             ->whereHas('latestDecision', fn ($decision) => $decision->where('decision', 'approved')
                 ->where('review_policy_version', config('halal.review_policy_version') ?: '__disabled__')
                 ->where('reassess_by', '>=', $today))

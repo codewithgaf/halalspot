@@ -1,3 +1,5 @@
+import { RestaurantSaveAction } from '@/components/halalspot/restaurant-save-action';
+import { HalalClassification } from '@/components/halalspot/halal-classification';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, MapPin, UtensilsCrossed } from 'lucide-react';
 import PublicLayout from '@/layouts/public-layout';
@@ -21,7 +23,7 @@ export default function RestaurantShow({ place }: RestaurantShowProps) {
         <PublicLayout>
             <Head title={place.name} />
 
-            <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+            <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
                 <Link
                     href="/"
                     className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
@@ -61,6 +63,98 @@ export default function RestaurantShow({ place }: RestaurantShowProps) {
                             </p>
                         </header>
 
+                        {place.halalStatus && (
+                            <section aria-label="Halal evidence">
+                                <HalalClassification
+                                    status={place.halalStatus}
+                                />
+                                {place.evidenceSummary && (
+                                    <dl className="mt-4 space-y-2 text-sm text-muted-foreground">
+                                        {place.evidenceSummary.issuer && (
+                                            <div>
+                                                <dt className="font-semibold text-foreground">
+                                                    Certifying organization
+                                                </dt>
+                                                <dd>
+                                                    {
+                                                        place.evidenceSummary
+                                                            .issuer
+                                                    }
+                                                </dd>
+                                            </div>
+                                        )}
+                                        <div>
+                                            <dt className="font-semibold text-foreground">
+                                                Reviewed on
+                                            </dt>
+                                            <dd>
+                                                {
+                                                    place.evidenceSummary
+                                                        .reviewedOn
+                                                }{' '}
+                                                (Asia/Manila)
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt className="font-semibold text-foreground">
+                                                Evidence valid until
+                                            </dt>
+                                            <dd>
+                                                {
+                                                    place.evidenceSummary
+                                                        .validUntil
+                                                }
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt className="font-semibold text-foreground">
+                                                Renewal or reassessment due
+                                            </dt>
+                                            <dd>
+                                                {
+                                                    place.evidenceSummary
+                                                        .reassessBy
+                                                }
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                )}
+                                <p className="mt-3 text-sm text-muted-foreground">
+                                    HalalSpot reviews evidence and does not
+                                    issue halal certificates.
+                                </p>
+                            </section>
+                        )}
+                        {(place.category || place.cuisines?.length) && (
+                            <section aria-label="Restaurant classification">
+                                <h2 className="text-xl font-semibold">
+                                    Category and cuisines
+                                </h2>
+                                <p className="mt-3 text-muted-foreground">
+                                    {[place.category, ...(place.cuisines ?? [])]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                </p>
+                            </section>
+                        )}
+                        {(place.photos?.length ?? 0) > 0 && (
+                            <section
+                                aria-label="Restaurant photos"
+                                className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+                            >
+                                {place.photos?.map((photo, index) => (
+                                    <img
+                                        key={photo.id}
+                                        src={photo.url}
+                                        alt={`${place.name}, photo ${index + 1}`}
+                                        loading="lazy"
+                                        className="aspect-video w-full rounded-xl object-cover"
+                                    />
+                                ))}
+                            </section>
+                        )}
+                        <RestaurantSaveAction place={place} />
+
                         <section aria-labelledby="about-heading">
                             <h2
                                 id="about-heading"
@@ -76,7 +170,7 @@ export default function RestaurantShow({ place }: RestaurantShowProps) {
                         </section>
                     </div>
                 </article>
-            </main>
+            </div>
         </PublicLayout>
     );
 }

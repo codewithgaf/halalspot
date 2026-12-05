@@ -1,3 +1,4 @@
+import { HalalClassification } from './halal-classification';
 import { Link, usePage } from '@inertiajs/react';
 import { Bookmark, LoaderCircle, MapPin, UtensilsCrossed } from 'lucide-react';
 
@@ -86,6 +87,9 @@ export default function PublicPlaceCard({
             </div>
 
             <div className="space-y-4 p-4 sm:p-5">
+                {place.halalStatus && (
+                    <HalalClassification status={place.halalStatus} />
+                )}
                 <div>
                     <h3 className="text-lg font-bold text-foreground">
                         {place.name}

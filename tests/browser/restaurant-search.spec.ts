@@ -43,7 +43,7 @@ test('submitting a query keeps the user on the homepage', async ({ page }) => {
     await searchInput.fill('Chicken biryani');
     await searchInput.press('Enter');
 
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL(/\?.*q=Chicken/);
 
     await expect(searchInput).toHaveValue('Chicken biryani');
 });
@@ -112,79 +112,70 @@ for (const width of [320, 390, 768, 1280]) {
     });
 }
 
-test('location applies a city and radius and discards unapplied changes', async ({
+test('recognized city selection persists and unapplied changes are discarded', async ({
     page,
 }) => {
     await page.goto('/');
     const trigger = page.getByRole('button', {
-        name: /^(Set location|.+, within \d+ km)$/,
+        name: 'Set location',
+        exact: true,
     });
     await trigger.click();
-
-    const city = page.getByRole('textbox', {
+    const city = page.getByRole('combobox', {
         name: 'City or area',
         exact: true,
     });
-    const radius = page.getByRole('slider', { name: 'Search radius' });
-    const apply = page.getByRole('button', { name: 'Apply location' });
-    await expect(apply).toBeDisabled();
-    await city.fill('   ');
-    await expect(apply).toBeDisabled();
-    await city.fill('  Manila  ');
-    await radius.focus();
-    await page.keyboard.press('Home');
-    await expect(radius).toHaveAttribute('aria-valuetext', '1 kilometer');
-    await page.keyboard.press('ArrowRight');
-    await expect(radius).toHaveAttribute('aria-valuetext', '2 kilometers');
-    await apply.click();
-
+    await city.fill('Manila');
+    await page
+        .getByRole('option', { name: /Manila City|City of Manila/ })
+        .click();
+    await page
+        .getByRole('button', { name: 'Apply location', exact: true })
+        .click();
     await expect(
         page.getByRole('region', { name: 'Location options' }),
     ).toBeHidden();
-    await expect(trigger).toBeFocused();
-    await expect(trigger).toHaveAttribute('title', 'Manila, within 2 km');
+    await expect(trigger).toHaveAttribute('title', 'Manila City');
     await trigger.click();
-    await expect(city).toHaveValue('Manila');
-    await expect(radius).toHaveValue('2');
+    await expect(city).toHaveValue('Manila City');
     await city.fill('Cebu');
     await page.keyboard.press('Escape');
     await trigger.click();
-    await expect(city).toHaveValue('Manila');
+    await expect(city).toHaveValue('Manila City');
+    await page.keyboard.press('Escape');
+    await page.goto('/about');
+    await expect(
+        page.getByRole('button', { name: 'Set location', exact: true }),
+    ).toHaveAttribute('title', 'Manila City');
 });
 
-test('current location can be selected and applied', async ({
+test('permissioned position has a manual fallback while city lookup is unavailable', async ({
     page,
     context,
 }) => {
     await context.grantPermissions(['geolocation']);
     await context.setGeolocation({ latitude: 14.5995, longitude: 120.9842 });
     await page.goto('/');
-    const trigger = page.getByRole('button', {
-        name: /^(Set location|.+, within \d+ km)$/,
-    });
-    await trigger.click();
-    await page.getByRole('button', { name: 'Use my current location' }).click();
-    await expect(
-        page.getByText('Current location selected.', { exact: true }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Apply location' }).click();
-    await expect(trigger).toHaveAttribute(
-        'title',
-        'Current location, within 10 km',
-    );
-    await trigger.click();
-    await expect(
-        page.getByText('Current location selected.', { exact: true }),
-    ).toBeVisible();
     await page
-        .getByRole('textbox', { name: 'City or area', exact: true })
-        .fill('Manila');
+        .getByRole('button', { name: 'Set location', exact: true })
+        .click();
+    await page
+        .getByRole('button', { name: 'Use my current location', exact: true })
+        .click();
+    await expect(page.getByRole('alert')).toContainText(
+        'City lookup from your position is unavailable',
+    );
     await expect(
-        page.getByText('Current location selected.', { exact: true }),
-    ).toBeHidden();
+        page.getByRole('combobox', { name: 'City or area', exact: true }),
+    ).toBeEditable();
+    await expect(
+        page.getByRole('slider', { name: 'Search radius' }),
+    ).toHaveCount(0);
 });
 
-test('location permission errors allow city entry', async ({ page }) => {
+test('location permission denial permits a validated manual city selection', async ({
+    page,
+}) => {
     await page.addInitScript(() => {
         Object.defineProperty(navigator, 'geolocation', {
             value: {
@@ -199,14 +190,17 @@ test('location permission errors allow city entry', async ({ page }) => {
     await page
         .getByRole('button', { name: 'Set location', exact: true })
         .click();
-    await page.getByRole('button', { name: 'Use my current location' }).click();
+    await page
+        .getByRole('button', { name: 'Use my current location', exact: true })
+        .click();
     await expect(page.getByRole('alert')).toContainText(
         'Location access was denied',
     );
     await page
-        .getByRole('textbox', { name: 'City or area', exact: true })
-        .fill('Manila');
+        .getByRole('combobox', { name: 'City or area', exact: true })
+        .fill('Cebu');
+    await page.getByRole('option', { name: /Cebu City|City of Cebu/ }).click();
     await expect(
-        page.getByRole('button', { name: 'Apply location' }),
+        page.getByRole('button', { name: 'Apply location', exact: true }),
     ).toBeEnabled();
 });

@@ -10,4 +10,14 @@ export type PlaceDetail = {
     latitude: string | null;
     longitude: string | null;
     imageUrl: string | null;
+    photos?: { id: number; url: string }[];
+    category?: string | null;
+    cuisines?: string[];
+    halalStatus?: 'verified_certification' | 'self_declared';
+    evidenceSummary?: {
+        issuer: string | null;
+        validUntil: string;
+        reviewedOn: string;
+        reassessBy: string;
+    };
 };

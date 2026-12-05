@@ -11,8 +11,10 @@ use App\Http\Controllers\Admin\RestaurantPhotoController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PublicPlaceController;
+use App\Http\Controllers\PublicRestaurantPhotoController;
 use App\Http\Controllers\SavedPlaceController;
 use App\Http\Controllers\SavedPlacesPageController;
+use App\Http\Controllers\Settings\LocalitySearchController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsurePrivilegedMfa;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +30,11 @@ Route::get('/', [PublicPlaceController::class, 'index'])
 
 Route::inertia('/about', 'about')
     ->name('about');
+
+Route::get('/localities/search', [LocalitySearchController::class, 'index'])
+    ->middleware('throttle:60,1')->name('public.localities.search');
+Route::get('/restaurants/{place}/photos/{photo}', [PublicRestaurantPhotoController::class, 'show'])
+    ->whereNumber('place')->whereNumber('photo')->name('restaurants.photos.show');
 
 Route::get('/restaurants/{slug}', [PublicPlaceController::class, 'show'])
     ->name('restaurants.show');

@@ -13,6 +13,7 @@ test('switching accounts keeps saved places private', async ({ page }) => {
 
     // User A saves a restaurant.
     await signIn('isolation-a@example.test');
+    await page.request.get('/?locality=all');
     await page.goto('/');
 
     const results = page.getByRole('region', {
