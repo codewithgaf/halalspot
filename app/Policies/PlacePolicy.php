@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Place;
 use App\Models\User;
+use App\Services\Places\PublicRestaurantEligibility;
 
 class PlacePolicy
 {
@@ -14,7 +15,7 @@ class PlacePolicy
 
     public function view(?User $user, Place $place): bool
     {
-        if ($place->publication_status === 'published') {
+        if (app(PublicRestaurantEligibility::class)->eligible($place)) {
             return true;
         }
 
@@ -33,7 +34,7 @@ class PlacePolicy
 
     public function publish(User $user, Place $place): bool
     {
-        return $user->can('places.publish');
+        return $user->account_status === 'active' && $user->can('places.publish');
     }
 
     public function submitHalalEvidence(User $user, Place $place): bool

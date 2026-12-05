@@ -40,12 +40,13 @@ class RestaurantDirectoryController extends Controller
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString()
-            ->through(function (Place $place): array {
+            ->through(function (Place $place) use ($request): array {
                 $cover = $place->photos->first();
 
                 return [
                     'id' => $place->id,
                     'name' => $place->name,
+                    'publication_url' => $request->user()->can('places.publish') ? route('admin.restaurants.publication.show', $place) : null,
                     'city' => $place->city,
                     'publication_status' => $place->publication_status,
                     'cover_photo_url' => $cover

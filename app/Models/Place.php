@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\Halal\EvidenceScope;
+use App\Services\Places\PublicRestaurantEligibility;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +29,8 @@ class Place extends Model
 
     protected $attributes = [
         'publication_status' => 'draft',
+        'country_code' => 'PH',
+        'lifecycle_revision' => 0,
     ];
 
     protected function casts(): array
@@ -35,7 +39,21 @@ class Place extends Model
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
             'published_at' => 'immutable_datetime',
+            'lifecycle_revision' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Place $place): void {
+            $place->trust_scope_fingerprint = app(EvidenceScope::class)->fingerprint($place);
+        });
+    }
+
+    /** @param Builder<Place> $query */
+    public function scopePubliclyEligible(Builder $query): void
+    {
+        app(PublicRestaurantEligibility::class)->apply($query);
     }
 
     /**

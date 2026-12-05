@@ -44,3 +44,9 @@ The real browser test found and fixed a SQLite date boundary bug (date casts per
 Full PostgreSQL rerun (PHP suites serial): 571 passed, 3,556 assertions; safety identity guard passed, exit 0. The earlier shared-disk failures did not recur.
 
 Full Chromium rerun: 363 passed (2.5m), exit 0. Existing authentication, Saved Places, restaurant/photo and responsive regression tests passed alongside the new real-MFA evidence workflow. Browser output included color-environment/font-optimization warnings and an existing input-null warning; no tests failed. Complete manual QA, real concurrent decision sessions and live provider smoke tests remain unverified.
+
+## Stage 2 integration checkpoint
+
+SQLite: 559 passed, 19 expected skips, 3,550 assertions. PostgreSQL: 578 passed, 3,614 assertions. PHPStan and TypeScript passed. Targeted browser regression: 14 passed. Extended real-MFA evidence/publication workflow: 1 passed, including missing-geography publication denial, explicit synthetic test proof, publish/unpublish and material edit invalidation. Synthetic proof is rejected outside testing even when its source key is configured.
+
+Legacy public tests now explicitly construct synthetic accepted evidence/geography using Tests/Support/EligibleRestaurant, whose environment/database guard excludes real data. Assertions about authorization, visibility, saving and timestamps are retained. This fixture change reflects the founder-approved mandatory-evidence policy; no test hook automatically approves ordinary records. Browser fixtures use the separately guarded disposable database. Real authoritative geographic verification remains unavailable.

@@ -1,3 +1,6 @@
+import LocalityAutocomplete, {
+    type City,
+} from '@/components/locality-autocomplete';
 import { Link, router, useForm } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -25,6 +28,10 @@ export type EditableRestaurant = {
     id: number;
     name: string;
     city: string;
+    locality_code?: string | null;
+    locality?: City | null;
+    latitude?: string | null;
+    longitude?: string | null;
     province: string | null;
     description: string | null;
     address: string | null;
@@ -43,6 +50,9 @@ type Props = {
     onBusyChange: (busy: boolean) => void;
 };
 type EditFormData = {
+    locality_code: string | null;
+    latitude: string;
+    longitude: string;
     name: string;
     description: string;
     address: string;
@@ -67,6 +77,9 @@ export function RestaurantEditForm({
         cuisines: [...restaurant.cuisine_ids],
     }));
     const form = useForm<EditFormData>({
+        locality_code: restaurant.locality_code ?? null,
+        latitude: restaurant.latitude ?? '',
+        longitude: restaurant.longitude ?? '',
         name: restaurant.name,
         description: restaurant.description ?? '',
         address: restaurant.address ?? '',
@@ -153,8 +166,22 @@ export function RestaurantEditForm({
         if (!beginOperation('details')) return;
         setSubmissionError('');
         form.transform(
-            ({ restaurant_category_id, cuisine_ids, ...details }) => ({
+            ({
+                restaurant_category_id,
+                cuisine_ids,
+                locality_code,
+                latitude,
+                longitude,
+                ...details
+            }) => ({
                 ...details,
+                ...(locality_code !== (restaurant.locality_code ?? null)
+                    ? { locality_code }
+                    : {}),
+                ...(latitude !== (restaurant.latitude ?? '') ||
+                longitude !== (restaurant.longitude ?? '')
+                    ? { latitude, longitude }
+                    : {}),
                 ...(restaurant_category_id === baseline.category
                     ? {}
                     : { restaurant_category_id }),
@@ -280,10 +307,45 @@ export function RestaurantEditForm({
                             </dd>
                         </div>
                     </dl>
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
-                        City, province and map editing will be available in a
-                        future update.
-                    </p>
+                    <LocalityAutocomplete
+                        initialCity={restaurant.locality ?? null}
+                        label="Change Philippine city or municipality"
+                        error={form.errors.locality_code}
+                        onSelect={(city) =>
+                            form.setData('locality_code', city?.code ?? null)
+                        }
+                        helpText="Changing locality or coordinates requires evidence and geographic reassessment. A locality selection alone is not geographic verification."
+                    />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {(['latitude', 'longitude'] as const).map((field) => (
+                            <label
+                                key={field}
+                                className="block text-sm font-semibold capitalize"
+                            >
+                                {field}
+                                <input
+                                    type="number"
+                                    step="any"
+                                    min={field === 'latitude' ? -90 : -180}
+                                    max={field === 'latitude' ? 90 : 180}
+                                    value={form.data[field]}
+                                    onChange={(event) =>
+                                        form.setData(field, event.target.value)
+                                    }
+                                    aria-invalid={Boolean(form.errors[field])}
+                                    className={inputStyles}
+                                />
+                                {form.errors[field] && (
+                                    <p
+                                        role="alert"
+                                        className="text-sm text-red-700 dark:text-red-400"
+                                    >
+                                        {form.errors[field]}
+                                    </p>
+                                )}
+                            </label>
+                        ))}
+                    </div>
                     <div>
                         <label
                             htmlFor="edit-address"

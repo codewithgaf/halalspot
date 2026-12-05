@@ -4,6 +4,7 @@ use App\Models\Place;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\Gate;
+use Tests\Support\EligibleRestaurant;
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
@@ -27,6 +28,7 @@ it('allows guests to view published places', function () {
     $place->longitude = 124;
     $place->published_at = now();
     $place->save();
+    EligibleRestaurant::prepare($place);
 
     expect(Gate::forUser(null)->allows('view', $place))->toBeTrue();
 });

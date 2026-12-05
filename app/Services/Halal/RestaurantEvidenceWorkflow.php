@@ -77,6 +77,10 @@ class RestaurantEvidenceWorkflow
                 Gate::forUser($actor->fresh())->authorize('submitHalalEvidence', $current);
                 abort_if($current->publication_status === 'archived', 409, 'Restore the restaurant to draft before submitting evidence.');
 
+                if ($current->trust_scope_fingerprint !== app(EvidenceScope::class)->fingerprint($current)) {
+                    $current->save();
+                }
+
                 /** @var UploadedFile $file */
                 $file = $data['document'];
                 $path = $file->store('restaurant-evidence/'.$current->id, 'local');

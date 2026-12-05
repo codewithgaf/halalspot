@@ -10,7 +10,7 @@ class EvidenceScope
     {
         // Description, photos and classifications do not change branch coverage.
         $scope = [];
-        foreach (['name', 'address', 'city', 'province', 'country_code', 'latitude', 'longitude'] as $field) {
+        foreach (['name', 'address', 'city', 'province', 'country_code', 'locality_code', 'latitude', 'longitude'] as $field) {
             $scope[$field] = $place->getAttribute($field);
         }
 

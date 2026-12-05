@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Place;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\EligibleRestaurant;
 use Tests\TestCase;
 
 class SavePlaceTest extends TestCase
@@ -31,6 +32,8 @@ class SavePlaceTest extends TestCase
         }
 
         $place->save();
+
+        EligibleRestaurant::prepare($place);
 
         return $place;
     }

@@ -3,6 +3,7 @@
 // CLI-only, isolated fixture. Never enables providers or alters real issuer records.
 use App\Models\Place;
 use App\Models\User;
+use App\Services\Halal\EvidenceScope;
 use App\Services\Halal\IssuerRegistry;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +52,8 @@ if ($action === 'setup') {
         'city' => 'City of Iligan', 'address' => 'Synthetic browser fixture address',
         'latitude' => 8.228, 'longitude' => 124.245,
     ]);
+    $place->locality_code = '1030900000';
+    $place->save();
     echo json_encode(['id' => $place->id, 'email' => $admin->email, 'issuer' => $issuer->key,
         'today' => now('Asia/Manila')->toDateString(), 'until' => now('Asia/Manila')->addMonth()->toDateString()], JSON_THROW_ON_ERROR);
 } elseif ($action === 'otp') {
@@ -60,6 +63,15 @@ if ($action === 'setup') {
     }
     $admin = User::where('email', $email)->firstOrFail();
     echo app(Google2FA::class)->getCurrentOtp(Fortify::currentEncrypter()->decrypt($admin->two_factor_secret));
+} elseif ($action === 'geography') {
+    $place = Place::whereKey($argv[2] ?? '')->where('slug', 'like', 'evidence-%')->firstOrFail();
+    DB::table('place_geographic_verifications')->insert([
+        'place_id' => $place->id, 'scope_fingerprint' => app(EvidenceScope::class)->fingerprint($place),
+        'locality_code' => $place->locality_code, 'source_key' => 'fixture-geography', 'source_version' => 'fixture-v1',
+        'source_reference' => 'Synthetic isolated browser fixture. Never production geographic proof.',
+        'is_synthetic' => true, 'verified_at' => now('UTC'), 'expires_at' => now('UTC')->addMonth(),
+    ]);
+    echo 'synthetic test geography recorded';
 } elseif ($action === 'state') {
     $place = Place::whereKey($argv[2] ?? '')->where('slug', 'like', 'evidence-%')->firstOrFail();
     echo json_encode(['count' => $place->halalEvidence()->count(), 'files_exist' => $place->halalEvidence()->get()

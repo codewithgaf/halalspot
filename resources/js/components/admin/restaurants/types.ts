@@ -6,6 +6,7 @@ export type DirectoryRestaurant = {
     city: string;
     publication_status: RestaurantPublicationStatus;
     cover_photo_url: string | null;
+    publication_url?: string | null;
 };
 
 export type RestaurantDirectoryFilters = {

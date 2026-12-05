@@ -6,6 +6,7 @@ use App\Services\Places\PublishPlace;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\EligibleRestaurant;
 
 beforeEach(function () {
     $this->seed(RolePermissionSeeder::class);
@@ -27,6 +28,7 @@ it('allows an administrator to publish a complete draft place', function () {
         'latitude' => 8.228,
         'longitude' => 124.245,
     ]);
+    EligibleRestaurant::prepare($place);
 
     // Act: request publication.
     $publishedPlace = app(PublishPlace::class)->publish(
@@ -127,6 +129,7 @@ it('preserves the original publication timestamp when published again', function
         'latitude' => 8.228,
         'longitude' => 124.245,
     ]);
+    EligibleRestaurant::prepare($place);
 
     $this->travelTo(now()->startOfSecond());
 
@@ -259,6 +262,7 @@ it('denies an ordinary user even when the place is already published', function 
         'latitude' => 8.228,
         'longitude' => 124.245,
     ]);
+    EligibleRestaurant::prepare($place);
 
     $service = app(PublishPlace::class);
     $service->publish($admin, $place);
@@ -291,6 +295,7 @@ it('rolls back publication when saving triggers an exception', function () {
         'latitude' => 8.228,
         'longitude' => 124.245,
     ]);
+    EligibleRestaurant::prepare($place);
 
     // Simulate an unexpected failure after the database update.
     Place::saved(function (Place $savedPlace) use ($place) {
@@ -323,6 +328,7 @@ it('uses the persisted restaurant type rather than a stale model value', functio
         'latitude' => 8.228,
         'longitude' => 124.245,
     ]);
+    EligibleRestaurant::prepare($place);
 
     // Simulate stale, unsaved application data.
     $place->place_type = 'mosque';

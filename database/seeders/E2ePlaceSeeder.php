@@ -6,6 +6,7 @@ use App\Models\Place;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
+use Tests\Support\EligibleRestaurant;
 
 class E2ePlaceSeeder extends Seeder
 {
@@ -82,6 +83,9 @@ class E2ePlaceSeeder extends Seeder
                 : null;
 
             $place->save();
+            if ($data['status'] === 'published') {
+                EligibleRestaurant::prepare($place);
+            }
         }
     }
 }

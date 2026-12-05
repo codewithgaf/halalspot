@@ -19,7 +19,7 @@ class PublicPlaceController extends Controller
                 'city',
                 'description',
             ])
-            ->where('publication_status', 'published')
+            ->publiclyEligible()
             ->orderBy('name')
             ->get()
             ->map(fn (Place $place): array => [
@@ -43,7 +43,7 @@ class PublicPlaceController extends Controller
         $place = Place::query()
             ->restaurants()
             ->where('slug', $slug)
-            ->where('publication_status', 'published')
+            ->publiclyEligible()
             ->firstOrFail();
 
         return Inertia::render('restaurants/show', [

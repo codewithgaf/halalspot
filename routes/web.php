@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\PlacePhotoController;
 use App\Http\Controllers\Admin\RestaurantDirectoryController;
 use App\Http\Controllers\Admin\RestaurantDraftController;
 use App\Http\Controllers\Admin\RestaurantEvidenceController;
+use App\Http\Controllers\Admin\RestaurantLifecycleController;
 use App\Http\Controllers\Admin\RestaurantPhotoController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\DashboardController;
@@ -105,6 +106,11 @@ Route::middleware([
             // GET /admin/restaurants/create
             Route::get('/create', [RestaurantDraftController::class, 'create'])
                 ->name('create');
+
+            Route::get('/{place}/publication', [RestaurantLifecycleController::class, 'show'])
+                ->whereNumber('place')->name('publication.show');
+            Route::patch('/{place}/publication', [RestaurantLifecycleController::class, 'update'])
+                ->whereNumber('place')->middleware('throttle:20,1')->name('publication.update');
 
             Route::get('/{place}/evidence', [RestaurantEvidenceController::class, 'index'])
                 ->whereNumber('place')->name('evidence.index');

@@ -138,6 +138,36 @@ test('real MFA staff privately submits, reviews and invalidates branch evidence 
             () => document.documentElement.scrollWidth <= innerWidth,
         ),
     ).toBe(true);
+    await page.goto(`/admin/restaurants/${data.id}/publication`);
+    await expect(
+        page.getByRole('button', { name: 'publish', exact: true }),
+    ).toBeDisabled();
+    fixture('geography', String(data.id));
+    await page.reload();
+    await page.getByRole('button', { name: 'publish', exact: true }).click();
+    await page
+        .getByRole('dialog')
+        .getByLabel('Reason', { exact: true })
+        .fill('Publish the fully reviewed synthetic test restaurant.');
+    await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Confirm action' })
+        .click();
+    await expect(
+        page.getByText('Publication status: published', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'unpublish', exact: true }).click();
+    await page
+        .getByRole('dialog')
+        .getByLabel('Reason', { exact: true })
+        .fill('Unpublish before editing this synthetic branch.');
+    await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Confirm action' })
+        .click();
+    await expect(
+        page.getByText('Publication status: draft', { exact: true }),
+    ).toBeVisible();
     await page.goto(`/admin/restaurants/${data.id}/edit`);
     await page
         .getByRole('textbox', { name: 'Restaurant name', exact: true })

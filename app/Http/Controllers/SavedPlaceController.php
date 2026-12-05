@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Place;
+use App\Services\Places\PublicRestaurantEligibility;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ class SavedPlaceController extends Controller
         $places = $request->user()
             ->savedPlaces()
             ->where('places.place_type', Place::TYPE_RESTAURANT)
-            ->where('places.publication_status', 'published')
+            ->publiclyEligible()
             ->orderByPivot('created_at', 'desc')
             ->get([
                 'places.id',
@@ -43,8 +44,7 @@ class SavedPlaceController extends Controller
     public function store(Request $request, Place $place): RedirectResponse
     {
         abort_unless(
-            $place->place_type === Place::TYPE_RESTAURANT
-                && $place->publication_status === 'published',
+            app(PublicRestaurantEligibility::class)->eligible($place),
             404
         );
 

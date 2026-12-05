@@ -3,7 +3,7 @@
 namespace App\Services\Halal;
 
 use App\Models\Place;
-use App\Models\RestaurantHalalEvidence;
+use App\Services\Places\PublicRestaurantEligibility;
 
 class EffectiveHalalStatus
 {
@@ -15,35 +15,16 @@ class EffectiveHalalStatus
 
     public function forPlace(Place $place): string
     {
-        // Never trust a stale caller, cached relation or user-editable label.
-        $current = Place::query()->whereKey($place->getKey())->firstOrFail();
-        $fingerprint = app(EvidenceScope::class)->fingerprint($current);
-        $policy = config('halal.review_policy_version');
-        if (! is_string($policy) || $policy === '') {
+        $current = Place::query()->whereKey($place->id)->firstOrFail();
+        if (! is_string($current->trust_scope_fingerprint)
+            || ! hash_equals($current->trust_scope_fingerprint, app(EvidenceScope::class)->fingerprint($current))) {
             return self::UNKNOWN;
         }
-
-        $today = now('Asia/Manila')->toDateString();
-        $evidence = RestaurantHalalEvidence::query()
-            ->with('issuer')
-            ->where('place_id', $current->id)
-            ->where('scope_fingerprint', $fingerprint)
-            ->whereDate('valid_from', '<=', $today)
-            ->whereDate('valid_until', '>=', $today)
-            ->whereHas('latestDecision', fn ($query) => $query
-                ->where('decision', 'approved')
-                ->where('review_policy_version', $policy)
-                ->where('reassess_by', '>=', $today))
-            ->get();
-
-        foreach ($evidence as $item) {
-            if ($item->kind === 'certification' && $item->issuer?->isCurrentlyEligible()) {
-                return self::VERIFIED;
+        $eligibility = app(PublicRestaurantEligibility::class);
+        foreach (['certification' => self::VERIFIED, 'declaration' => self::SELF_DECLARED] as $kind => $status) {
+            if (Place::query()->whereKey($current->id)->whereHas('halalEvidence', fn ($evidence) => $eligibility->applyCurrentEvidence($evidence, $kind))->exists()) {
+                return $status;
             }
-        }
-
-        if (config('halal.declarations_enabled') && $evidence->contains('kind', 'declaration')) {
-            return self::SELF_DECLARED;
         }
 
         return self::UNKNOWN;

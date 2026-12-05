@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
 import { RestaurantDraftAction } from './restaurant-draft-action';
 import { RestaurantPhotoThumbnail } from './restaurant-photo-thumbnail';
@@ -30,7 +31,16 @@ export function RestaurantCards({ restaurants }: Props) {
 
                     <div className="space-y-3 p-3 sm:p-4">
                         <h2 className="text-sm font-bold wrap-anywhere text-slate-900 sm:text-base dark:text-white">
-                            {restaurant.name}
+                            {restaurant.publication_url ? (
+                                <Link
+                                    href={restaurant.publication_url}
+                                    className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-emerald-500"
+                                >
+                                    {restaurant.name}
+                                </Link>
+                            ) : (
+                                restaurant.name
+                            )}
                         </h2>
                         <p className="flex items-start gap-1.5 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
                             <MapPin
