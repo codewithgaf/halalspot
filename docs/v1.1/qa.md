@@ -165,4 +165,32 @@ Actual UI screenshots are under screenshots/ with a manifest identifying fiction
 
 The combined source review is final-source-review.md. current-status.md is authoritative. GitHub integration/CI must be reported from actual remote evidence; missing terminal credentials are not a passing push gate.
 
-GitHub follow-up: the founder selected “Leave the final push commands for me” after local HTTPS/SSH authentication diagnostics. No branch push, PR creation or feature-head CI was performed. current-status.md contains the exact safe commands and does not claim a remote CI pass. All local verification/results above remain valid.
+Historical pre-PR GitHub follow-up (superseded by the PR #50 checkpoint below): the founder selected “Leave the final push commands for me” after local HTTPS/SSH authentication diagnostics. No branch push, PR creation or feature-head CI was performed. current-status.md contains the exact safe commands and does not claim a remote CI pass. All local verification/results above remain valid.
+
+## PR #50 independent-review corrective checkpoint — 2026-12-05
+
+Reviewed source head: `9ae45b9e1a33ad31547471a3caf264793e61c7a7`. Each finding was reproduced before production edits. `TrustReactivationRegressionTest.php` initially produced **4 failures, 1 pass, 18 assertions**: old geographic proof returned after A → B → A; old certificate approvals returned after suspension/reactivation and deactivation/reactivation; changed issuer scope left old certificates verified. Routine unchanged-scope renewal already passed and remains preserved. The deterministic tile recovery browser case initially failed because the error remained visible after successful local fixture responses following a user zoom.
+
+Focused final coverage: **12 trust tests pass on each database**, including permanent geographic supersession/fresh verification, cosmetic edits, rollback, stale caller reload, both issuer reactivation states, scope text round trip, explicit unchanged-wording material change, routine renewal, overdue checks, fresh certificate reassessment, gated declaration fallback, record/file/association preservation, additive upgrade and rollback refusal. All **4 administrator map browser tests pass**, including recovery, click/drag, initialization, manual fallback and responsive outage preservation. The successful recovery test retained its original assertion; no existing behavior assertion was weakened.
+
+The first PostgreSQL focus exposed two invalid new fixtures (published status without published_at; overdue reassessment before verified_on). The fixtures were corrected to respect existing PostgreSQL integrity constraints; constraints and production logic were not weakened. One interim browser rerun reused the prepared MFA fixture and was rejected at login; the isolated browser database/storage was then freshly prepared through the existing guarded script, and all four tests passed.
+
+Final combined regression gates, run once for the combined correction:
+
+| Gate                                           | Actual result                                                           |
+| ---------------------------------------------- | ----------------------------------------------------------------------- |
+| `composer test:sqlite`                         | **608 passed**, **20 expected skips**, **3,964 assertions**             |
+| `composer test:pgsql` (after SQLite)           | **628 passed**, **4,040 assertions**; actual database/user guard passed |
+| `CI=true npm run test:e2e`                     | **372 passed**, production bundle, exit 0                               |
+| `composer lint:check` / `composer types:check` | Pint passes; PHPStan level 7, zero errors                               |
+| `npm run check` / `npm run types:check`        | Formatting/lint and TypeScript pass                                     |
+| `npm run build`                                | Passes                                                                  |
+| `composer validate --strict`                   | Passes                                                                  |
+| `composer audit` / `npm audit`                 | Zero known advisories                                                   |
+| `git diff --check`                             | Passes                                                                  |
+
+The schema-readiness audit was extended during the combined run so an unmigrated database reports missing corrective columns without executing eligibility queries. After both full PHP suites finished, the final **12-test trust file** was rerun serially on SQLite and guarded PostgreSQL to cover this guard explicitly. Each final focused run passed **12 tests / 73 assertions**, separately from the full-run assertion totals. No browser or PHP suite shared its mutable database with another suite; SQLite/PostgreSQL were serial because their fake local storage is shared. Browser reset/storage stayed under playwright/.cache; all tiles were intercepted labeled local fixtures. No real database migration or real file mutation was performed.
+
+The new additive migration only adds metadata; a populated baseline down/up regression confirms original restaurant/issuer/evidence/decision/proof fields are preserved and eligibility remains consistent. Recorded invalidation history refuses rollback. The four historical migrations were not edited. The real development database is intentionally behind this new migration; ordinary application use requires explicit approval for the coordinated migration. The read-only schema audit safely reports the gap. Prepatch trust incidents require operational review; no historical approval is invented.
+
+[PR #50](https://github.com/codewithgaf/halalspot/pull/50) is open and draft. The connected GitHub app confirms Application CI Checks and Browser E2E Tests passed in [run 47510659254](https://github.com/codewithgaf/halalspot/actions/runs/47510659254) for the reviewed head. These later corrective commits have not been pushed or validated by GitHub CI. The founder owns the push; no merge/deploy/Phase 5 or paid service activation occurred. External spending remains ₱0. Keep the PR draft until corrective-head CI and founder source/migration review pass. Existing real geography, issuer/advisory and operational launch gates remain closed. See final-source-review.md for each finding’s root cause, fix, changed files and limitations.

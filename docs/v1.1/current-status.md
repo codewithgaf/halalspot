@@ -1,6 +1,6 @@
 # HalalSpot v1.1 — authoritative current status
 
-Updated 2026-12-05 (Asia/Manila). This summary supersedes older current-status wording in stage reports, the original MAP-01 scope and the no-push handoff. Historical reports remain evidence for their timestamps. The current decision is founder-decision-map-cr-001.md / requirements-amendment-002-map-cr-001.md.
+Updated 2026-12-05 (Asia/Manila). This summary supersedes older current-status wording in stage reports, the original MAP-01 scope and the no-push handoff. Historical reports remain evidence for their timestamps. The map scope remains founder-decision-map-cr-001.md / requirements-amendment-002-map-cr-001.md. The latest engineering checkpoint addresses the founder’s PR #50 independent review of `9ae45b9`.
 
 ## Completed milestones
 
@@ -17,15 +17,17 @@ Updated 2026-12-05 (Asia/Manila). This summary supersedes older current-status w
 
 ## Current checkpoint
 
-Branch: `feat/v1.1-publication-discovery-trust-maps`. Approved main baseline `ac001858995d2f3016789366d0e60458563406b1`; last pre-consolidation commit `864db99`. Verified implementation commits: `19f37b1` (shared picker), `0398a0e` (external directions/deferred routing) and `f4a0686` (resolved private media boundaries). Documentation-only commits follow these; use `git rev-parse HEAD` for the checkout's exact current commit. All changes are committed for the final handoff.
+Branch: `feat/v1.1-publication-discovery-trust-maps`. Approved main baseline `ac001858995d2f3016789366d0e60458563406b1`. PR #50 reviewed head `9ae45b9e1a33ad31547471a3caf264793e61c7a7` passed both GitHub Actions jobs in run `47510659254`. Corrective implementation commits are `6c386fd` (trust invalidation and additive metadata) and `7e7fab2` (tile recovery). The documentation handoff follows them; use `git log -3 --oneline` for the final checkpoint IDs.
 
-Local migration status: all four v1.1 additive migrations already ran in batch 14 after the earlier private backup. They were not rerun for the picker/directions consolidation. No new migration is needed. Existing local data is not populated with accepted fake evidence/geographic proof. Production migration/deployment is not authorized.
+PR50-F01/F02/F03 were each reproduced before production code changes. Geographic proofs now retain permanent supersession metadata; certificate approvals must match the issuer’s current verification generation after suspension/deactivation or material scope change; subsequent successful Leaflet tile batches recover the ready state. Routine unchanged-scope issuer renewals preserve current approvals. See final-source-review.md for reproductions, file inventory and limitations.
+
+Migration status: the original four v1.1 migrations remain unchanged and were previously applied locally in batch 14. **One new additive migration**, `2026_12_05_000004_add_verification_invalidation_metadata.php`, was applied only to disposable SQLite/PostgreSQL/Playwright databases. It has NOT been applied to the real development or production database. This checkout requires that migration before normal application use against those databases; approval and a coordinated backed-up migration/code release are still required. The read-only eligibility audit reports missing corrective columns without querying eligibility. Existing real records/files were preserved; no real or synthetic production proof was activated.
 
 Tile provider actually configured in ignored local .env: OSM Standard raster, explicitly for limited local development, no account/key/billing. Committed defaults keep tiles off; test environments explicitly disable live tiles and use labeled synthetic browser fixtures. Production tile suitability/activation remains a launch gate. See map-provider-local-setup.md for official policies, request/caching behavior, GeoNames display-only viewport provenance and the limited HTTP probe.
 
 ## Remaining application work
 
-No incomplete software functionality was identified within the approved MAP-01A consolidation after final source review and the passing local gates below. No software bypass is planned for the unresolved real-world prerequisites below. The map picker does not provide automatic locality centering beyond the sourced Iligan starting viewport; other localities use pan/manual coordinates. No paid address autocomplete is required.
+The three PR #50 corrective findings are implemented and covered by focused regression tests. Local verification is reported below; the corrective commits still need founder review and CI on the newly pushed head. No software bypass is planned for the unresolved real-world prerequisites below. The map picker does not provide automatic locality centering beyond the sourced Iligan starting viewport; other localities use pan/manual coordinates. No paid address autocomplete is required.
 
 ## Operational launch gates — distinct from application completion
 
@@ -45,28 +47,24 @@ See founder-operations-and-qa.md for actual routes and intake/verification/publi
 
 ## Latest local verification
 
-SQLite: **596 passed**, 20 expected PostgreSQL-specific skips, 3,895 assertions. PostgreSQL: **616 passed**, 3,967 assertions with actual database/user guard. Production-bundle Chromium: **371 passed**, exit 0. PHPStan level 7, TypeScript, Pint, formatting/lint, build, Composer validation, npm/Composer advisory audits and diff checks pass. No additional dependency was installed. Screenshots and manual QA boundaries are in screenshots/README.md and founder-operations-and-qa.md. The final combined review is final-source-review.md.
+Combined corrective checkpoint: SQLite **608 passed**, 20 expected PostgreSQL-only skips, **3,964 assertions**; guarded PostgreSQL **628 passed**, **4,040 assertions**; production-bundle Chromium **372 passed**, exit 0. The final schema-readiness guard was also verified by rerunning the 12 focused trust regressions serially on both databases after the combined run; see qa.md for separate assertion totals. PHPStan level 7, TypeScript, Pint, formatting/lint, production build, Composer validation, npm/Composer audits (zero advisories) and diff checks pass. No dependency was added or upgraded. These are local results; corrected-head GitHub CI is pending. Screenshots/manual QA boundaries remain in screenshots/README.md and founder-operations-and-qa.md.
 
 ## GitHub integration status
 
-The founder initially authorized push/PR integration, then explicitly selected **“Leave the final push commands for me”** after the local authentication check. Push is now a founder-owned manual handoff. No further remote publication is attempted in this session. The local branch and all review materials are ready; no feature-branch PR exists and new GitHub CI has not run.
+[PR #50](https://github.com/codewithgaf/halalspot/pull/50) exists and is an open draft. The connected GitHub app confirms both **Application CI Checks** and **Browser E2E Tests** succeeded for the reviewed head in [run 47510659254](https://github.com/codewithgaf/halalspot/actions/runs/47510659254). That result does not validate the later corrective commits.
 
-Authentication diagnostics: HTTPS dry-run returned `fatal: could not read Username for 'https://github.com': terminal prompts disabled`; an existing-credential SSH probe with GitHub's verified official host key returned `Permission denied (publickey)`. No global SSH trust settings, Git history or remote refs were changed. The connected GitHub app confirms repository access but does not supply local Git credentials for a normal history-preserving push. No replacement history was manufactured through API commits.
-
-Run these commands locally when ready. The PR command is for a new draft; if one already exists by then, inspect/update that PR rather than creating a duplicate.
+The founder owns the final push. No push, remote PR edit, merge or deployment was performed for this checkpoint. Run:
 
 ```bash
-gh auth login --hostname github.com --git-protocol https --web
-gh auth setup-git --hostname github.com
-git push -u origin feat/v1.1-publication-discovery-trust-maps
-gh pr create --draft --base main --head feat/v1.1-publication-discovery-trust-maps --title "feat: complete evidence-based restaurant publication, discovery and zero-budget maps" --body-file docs/v1.1/pull-request.md
-gh pr checks --watch
+git push origin feat/v1.1-publication-discovery-trust-maps
+gh pr checks 50 --watch
 ```
 
-PR number/URL: **not created**. GitHub CI: **not run/unverified for this feature head**. No merge or deployment is authorized. Local passing checks are not a remote CI result.
+The updated proposed PR description is pull-request.md. Keep PR #50 in draft until corrective-head CI and founder review pass. Do not create a duplicate PR. Production authorization and operational launch gates remain separate.
 
 ## Main changed file groups
 
+- PR #50 trust corrections: permanent geographic invalidation, issuer/approval generation matching, additive schema metadata, safe schema-readiness audit, focused trust regressions and issuer assessment form.
 - Shared map/picker: resources/js/components/halalspot/restaurant-map.tsx, admin/restaurants/restaurant-location-picker.tsx, both restaurant forms/pages and lib/restaurant-coordinates.ts.
 - Public handoff/configuration: PublicPlaceController, GoogleMapsDirections, RestaurantDirectionsController, config/maps.php, restaurants/show.tsx and the public detail type. Existing provider contracts/validation remain deferred.
 - Private media hardening: RestaurantPhotoResponse and RestaurantEvidenceController, with targeted trust/evidence tests.
