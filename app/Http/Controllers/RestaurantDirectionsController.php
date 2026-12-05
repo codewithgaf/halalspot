@@ -21,7 +21,7 @@ class RestaurantDirectionsController extends Controller
             isset($data['origin_latitude']) ? (float) $data['origin_latitude'] : null,
             isset($data['origin_longitude']) ? (float) $data['origin_longitude'] : null);
         try {
-            if (! config('maps.routes_approved') || (int) config('maps.daily_route_limit') <= 0) {
+            if (! config('maps.embedded_routing_enabled') || ! config('maps.routes_approved') || (int) config('maps.daily_route_limit') <= 0) {
                 throw new DirectionsFailure('unavailable');
             }
             $key = 'directions:daily:'.now('Asia/Manila')->toDateString();

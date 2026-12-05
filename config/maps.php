@@ -1,7 +1,9 @@
 <?php
 
 return [
-    // Founder budget is zero. No live provider has been approved or configured.
+    // MAP-01B is deferred. Keep routing closed even if legacy environment flags remain.
+    'embedded_routing_enabled' => false,
+    // Local OSM tiles may be explicitly configured; production stays opt-in and closed.
     'routes_approved' => env('MAPS_ROUTES_APPROVED', false),
     'daily_route_limit' => (int) env('MAPS_DAILY_ROUTE_LIMIT', 0),
     'tiles_approved' => env('MAPS_TILES_APPROVED', false),

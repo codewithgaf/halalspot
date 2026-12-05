@@ -1,42 +1,16 @@
+import { fixtureTiles } from './support/map-tiles';
 import { expect, test, type Page } from '@playwright/test';
 
-const syntheticRoute = {
-    coordinates: [
-        [124.24, 8.22],
-        [124.243, 8.225],
-        [124.245, 8.228],
-    ],
-    distanceMeters: 1800,
-    durationSeconds: 300,
-    originLabel: 'Synthetic starting location',
-    attribution: 'Synthetic test route, not live provider data.',
-};
-
-// Only the disposable browser receives these fixtures. No application provider
-// or geographic proof is activated by this presentation-level test.
-async function openSyntheticDirections(page: Page, tilesAvailable = true) {
-    await page.route('**/synthetic-tiles/**', async (route) => {
-        if (!tilesAvailable) {
-            await route.abort('failed');
-            return;
-        }
-        await route.fulfill({
-            contentType: 'image/png',
-            body: Buffer.from(
-                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
-                'base64',
-            ),
-        });
-    });
+async function openSyntheticMap(page: Page, tilesAvailable = true) {
+    await fixtureTiles(page, '**/synthetic-tiles/**', tilesAvailable);
     await page.route('**/restaurants/e2e-filipino-kitchen', async (route) => {
         if (!route.request().headers()['x-inertia']) return route.continue();
         const response = await route.fetch();
         const body = await response.json();
         body.props.place.map = {
-            tileUrl: '/synthetic-tiles/{z}/{x}/{y}.png',
+            tileUrl: '/synthetic-tiles/{z}/{x}/{y}.svg',
             attribution: 'Synthetic test tiles',
         };
-        body.props.place.directionsAvailable = true;
         await route.fulfill({ response, json: body });
     });
     await page.goto('/');
@@ -47,202 +21,142 @@ async function openSyntheticDirections(page: Page, tilesAvailable = true) {
     await expect(page).toHaveURL(/restaurants\/e2e-filipino-kitchen$/);
 }
 
-test('closed live integration leaves details usable without requesting device location', async ({
+test('eligible destination opens Google Maps with no origin while embedded routing and geolocation stay unused', async ({
     page,
+    context,
 }) => {
-    await page.goto('/restaurants/e2e-filipino-kitchen');
-    await expect(
-        page.getByText('The map is temporarily unavailable.', { exact: false }),
-    ).toBeVisible();
-    await expect(
-        page.getByRole('button', {
-            name: 'Get driving directions',
-            exact: true,
-        }),
-    ).toBeDisabled();
-    await expect(
-        page.getByText('Verified Certification', { exact: true }),
-    ).toBeVisible();
-});
-
-test('synthetic map renders destination and road metrics after explicit origin choice across responsive themes', async ({
-    page,
-}) => {
-    await page.addInitScript(() => {
+    await page.addInitScript(() =>
         Object.defineProperty(navigator, 'geolocation', {
             value: {
-                getCurrentPosition: (success: PositionCallback) => {
-                    performance.mark('directions-location-request');
-                    success({
-                        coords: { latitude: 8.22, longitude: 124.24 },
-                    } as GeolocationPosition);
-                },
+                getCurrentPosition: () =>
+                    performance.mark('unexpected-geolocation'),
             },
-        });
-    });
-    const origins: unknown[] = [];
-    await page.route(/\/restaurants\/\d+\/directions$/, async (route) => {
-        origins.push(route.request().postDataJSON());
-        await route.fulfill({ json: { route: syntheticRoute } });
-    });
-    await openSyntheticDirections(page);
-    await expect(
-        page.getByRole('region', { name: /Restaurant location map/ }),
-    ).toBeVisible();
-    await expect(page.locator('.leaflet-marker-icon')).toHaveAttribute(
-        'title',
-        await page.getByRole('heading', { level: 1 }).innerText(),
+        }),
     );
+    let embeddedCalls = 0;
+    page.on('request', (request) => {
+        if (request.url().endsWith('/directions')) embeddedCalls++;
+    });
+    await context.route('https://www.google.com/maps/dir/**', (route) =>
+        route.fulfill({
+            contentType: 'text/html',
+            body: '<title>Synthetic external navigation destination</title>',
+        }),
+    );
+    await page.goto(
+        '/restaurants/e2e-filipino-kitchen?redirect=https://evil.example',
+    );
+    const link = page.getByRole('link', {
+        name: /Get directions in Google Maps/,
+    });
+    const href = new URL((await link.getAttribute('href'))!);
+    expect(href.origin).toBe('https://www.google.com');
+    expect(href.pathname).toBe('/maps/dir/');
+    expect(href.searchParams.get('api')).toBe('1');
+    expect(href.searchParams.get('travelmode')).toBe('driving');
+    expect(href.searchParams.has('origin')).toBe(false);
+    const popup = page.waitForEvent('popup');
+    await link.click();
+    const destination = await popup;
+    await destination.waitForLoadState();
+    expect(destination.url()).toBe(href.toString());
+    expect(await destination.evaluate(() => window.opener === null)).toBe(true);
+    await destination.close();
     expect(
         await page.evaluate(
-            () =>
-                performance.getEntriesByName('directions-location-request')
-                    .length,
+            () => performance.getEntriesByName('unexpected-geolocation').length,
         ),
     ).toBe(0);
-    await page
-        .getByRole('button', {
-            name: 'Use my location for directions',
-            exact: true,
-        })
-        .click();
+    expect(embeddedCalls).toBe(0);
     await expect(
-        page.getByText('Shared starting location selected.', { exact: false }),
-    ).toBeVisible();
-    await page
-        .getByRole('button', { name: 'Get driving directions', exact: true })
-        .click();
-    await expect(
-        page.getByText('Driving distance:', { exact: false }),
-    ).toContainText('1.8 km');
+        page.getByLabel('Starting location', { exact: true }),
+    ).toHaveCount(0);
     await expect(
         page.getByText('Estimated driving time:', { exact: false }),
-    ).toContainText('5 min');
-    expect(origins).toEqual([
-        { origin_latitude: 8.22, origin_longitude: 124.24 },
-    ]);
+    ).toHaveCount(0);
+});
+
+test('synthetic public map shows actual destination popup and directions across responsive themes', async ({
+    page,
+}, testInfo) => {
+    await openSyntheticMap(page);
+    const marker = page.locator('.leaflet-marker-icon');
+    const name = await page.getByRole('heading', { level: 1 }).innerText();
+    await expect(marker).toHaveAttribute('title', name);
+    await marker.click();
+    await expect(page.locator('.leaflet-popup-content')).toHaveText(name);
     for (const width of [390, 1280]) {
         await page.setViewportSize({ width, height: 844 });
         await page.evaluate(() =>
-            document.documentElement.classList.add('dark'),
+            document.documentElement.classList.toggle('dark'),
         );
         expect(
             await page.evaluate(
-                () => document.documentElement.scrollWidth <= window.innerWidth,
+                () => document.documentElement.scrollWidth <= innerWidth,
             ),
         ).toBe(true);
         await expect(
             page.getByRole('button', { name: 'Zoom in', exact: true }),
         ).toBeVisible();
+        await expect(
+            page.getByRole('link', { name: /Get directions in Google Maps/ }),
+        ).toBeVisible();
     }
-});
-
-test('denied location and malformed or failed routing retain manual fallback and reject stale results', async ({
-    page,
-}) => {
-    await page.addInitScript(() =>
-        Object.defineProperty(navigator, 'geolocation', {
-            value: {
-                getCurrentPosition: (
-                    _success: PositionCallback,
-                    failure: PositionErrorCallback,
-                ) => failure({ code: 1 } as GeolocationPositionError),
-            },
-        }),
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.evaluate(() =>
+        document.documentElement.classList.remove('dark'),
     );
-    let releaseOld: () => void = () => {};
-    const pending = new Promise<void>((resolve) => {
-        releaseOld = resolve;
+    await page.screenshot({
+        path: testInfo.outputPath('public-profile-desktop-light.png'),
+        fullPage: true,
     });
-    let oldStarted: () => void = () => {};
-    const started = new Promise<void>((resolve) => {
-        oldStarted = resolve;
-    });
-    await page.route(/\/restaurants\/\d+\/directions$/, async (route) => {
-        const origin = route.request().postDataJSON().origin_query;
-        if (origin === 'Old origin') {
-            oldStarted();
-            await pending;
-            await route
-                .fulfill({
-                    json: {
-                        route: { ...syntheticRoute, distanceMeters: 9999 },
-                    },
-                })
-                .catch(() => {});
-        } else if (origin === 'Broken origin') {
-            await route.fulfill({
-                json: { route: { ...syntheticRoute, coordinates: [[1, 99]] } },
-            });
-        } else if (origin === 'Unavailable origin') {
-            await route.fulfill({
-                status: 503,
-                json: { message: 'Directions service is unavailable.' },
-            });
-        } else {
-            await route.fulfill({ json: { route: syntheticRoute } });
-        }
-    });
-    await openSyntheticDirections(page);
     await page
-        .getByRole('button', {
-            name: 'Use my location for directions',
-            exact: true,
-        })
-        .click();
-    await expect(page.getByRole('alert')).toContainText(
-        'permission was denied',
-    );
-    const origin = page.getByLabel('Starting location', { exact: true });
-    const submit = page.getByRole('button', {
-        name: 'Get driving directions',
-        exact: true,
+        .getByRole('region', { name: 'Restaurant location', exact: true })
+        .screenshot({
+            path: testInfo.outputPath('public-map-and-directions.png'),
+        });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => document.documentElement.classList.add('dark'));
+    await page
+        .getByRole('region', { name: 'Restaurant location', exact: true })
+        .scrollIntoViewIfNeeded();
+    await page.screenshot({
+        path: testInfo.outputPath('public-profile-mobile-dark.png'),
     });
-    await origin.fill('Broken origin');
-    await submit.click();
-    await expect(page.getByRole('alert')).toContainText(
-        'could not be verified',
-    );
-    await origin.fill('Unavailable origin');
-    await submit.click();
-    await expect(page.getByRole('alert')).toContainText(
-        'service is unavailable',
-    );
-    await origin.fill('Old origin');
-    await submit.click();
-    await started;
-    await origin.fill('Current origin');
-    await submit.click();
-    await expect(
-        page.getByText('Driving distance:', { exact: false }),
-    ).toContainText('1.8 km');
-    releaseOld();
-    await expect(
-        page.getByText('Driving distance:', { exact: false }),
-    ).toContainText('1.8 km');
-    await expect(
-        page.getByText('Verified Certification', { exact: true }),
-    ).toBeVisible();
 });
 
-test('synthetic tile failure keeps the destination and restaurant information available', async ({
+test('synthetic tile failure retains external directions address trust saving and reporting', async ({
     page,
 }) => {
-    await openSyntheticDirections(page, false);
+    await openSyntheticMap(page, false);
     await expect(
         page.getByText('The map could not be loaded.', { exact: false }),
     ).toBeVisible();
     await expect(
         page.getByRole('region', { name: /Restaurant location map/ }),
     ).toHaveAttribute('aria-busy', 'false');
-    await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1);
+    await expect(
+        page.getByRole('link', { name: /Get directions in Google Maps/ }),
+    ).toHaveAttribute(
+        'href',
+        /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=/,
+    );
     await expect(
         page.getByText('Verified Certification', { exact: true }),
     ).toBeVisible();
     await expect(
-        page.getByRole('button', {
-            name: 'Get driving directions',
-            exact: true,
-        }),
-    ).toBeEnabled();
+        page.getByRole('button', { name: /^Save Demo Filipino Kitchen$/ }),
+    ).toBeVisible();
+    await expect(page.getByLabel('Describe the concern')).toBeVisible();
+});
+
+test('private destinations expose neither a location map nor an external directions link', async ({
+    page,
+}) => {
+    const response = await page.goto('/restaurants/e2e-draft-restaurant');
+    expect(response?.status()).toBe(404);
+    await expect(
+        page.getByRole('link', { name: /Get directions in Google Maps/ }),
+    ).toHaveCount(0);
+    await expect(page.locator('.leaflet-container')).toHaveCount(0);
 });

@@ -14,7 +14,7 @@ export type PlaceDetail = {
     imageUrl: string | null;
     reportsEnabled?: boolean;
     map?: MapPresentation | null;
-    directionsAvailable?: boolean;
+    externalDirectionsUrl?: string | null;
     photos?: { id: number; url: string }[];
     category?: string | null;
     cuisines?: string[];

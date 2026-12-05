@@ -1,4 +1,4 @@
-import { RestaurantDirections } from '@/components/halalspot/restaurant-directions';
+import { RestaurantMap } from '@/components/halalspot/restaurant-map';
 import { EvidenceReportForm } from '@/components/halalspot/evidence-report-form';
 import { RestaurantSaveAction } from '@/components/halalspot/restaurant-save-action';
 import { HalalClassification } from '@/components/halalspot/halal-classification';
@@ -156,14 +156,44 @@ export default function RestaurantShow({ place }: RestaurantShowProps) {
                                 ))}
                             </section>
                         )}
-                        <RestaurantDirections
-                            placeId={place.id}
-                            name={place.name}
-                            latitude={place.latitude}
-                            longitude={place.longitude}
-                            map={place.map ?? null}
-                            available={place.directionsAvailable ?? false}
-                        />
+                        <section
+                            aria-labelledby="restaurant-location-heading"
+                            className="space-y-4"
+                        >
+                            <h2
+                                id="restaurant-location-heading"
+                                className="text-xl font-semibold"
+                            >
+                                Restaurant location
+                            </h2>
+                            <p className="text-sm text-muted-foreground">
+                                {location}
+                            </p>
+                            <RestaurantMap
+                                name={place.name}
+                                latitude={place.latitude}
+                                longitude={place.longitude}
+                                presentation={place.map ?? null}
+                            />
+                            {place.externalDirectionsUrl && (
+                                <a
+                                    href={place.externalDirectionsUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                                >
+                                    Get directions in Google Maps
+                                    <span className="sr-only">
+                                        {' '}
+                                        (opens in a new tab)
+                                    </span>
+                                </a>
+                            )}
+                            <p className="text-sm text-muted-foreground">
+                                Directions open Google Maps in a new tab. Choose
+                                your starting location there.
+                            </p>
+                        </section>
                         <RestaurantSaveAction place={place} />
                         <EvidenceReportForm
                             placeId={place.id}

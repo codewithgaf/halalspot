@@ -4,9 +4,11 @@ use App\Models\Place;
 use App\Services\Maps\DirectionsFailure;
 use App\Services\Maps\DirectionsProvider;
 use App\Services\Maps\DrivingRoute;
+use App\Services\Maps\GoogleMapsDirections;
 use App\Services\Maps\MapPresentation;
 use App\Services\Maps\RouteOrigin;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia;
 use Tests\Support\EligibleRestaurant;
 
 beforeEach(function () {
@@ -23,7 +25,7 @@ function drivingRouteFixture(): DrivingRoute
 
 function enableDirectionsFixture(): void
 {
-    config()->set(['maps.routes_approved' => true, 'maps.daily_route_limit' => 100]);
+    config()->set(['maps.embedded_routing_enabled' => true, 'maps.routes_approved' => true, 'maps.daily_route_limit' => 100]);
 }
 
 it('keeps live directions closed without provider approval and budget', function () {
@@ -116,4 +118,31 @@ it('does not enable unapproved tile hosts protocols or credential-bearing URLs',
     expect(app(MapPresentation::class)->configured())->toBe(['tileUrl' => 'https://approved.example.test/{z}/{x}/{y}.png', 'attribution' => 'Fixture provider']);
     config()->set('maps.tiles_approved', false);
     expect(app(MapPresentation::class)->configured())->toBeNull();
+});
+
+it('builds a public Google Maps handoff from actual eligible destination coordinates without an origin', function () {
+    $expected = 'https://www.google.com/maps/dir/?api=1&destination=8.2280000%2C124.2450000&travelmode=driving';
+    $this->get(route('restaurants.show', $this->place->slug).'?destination=evil&redirect=https://evil.example')
+        ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('place.externalDirectionsUrl', $expected)->missing('place.directionsAvailable'));
+    $this->place->forceFill(['publication_status' => 'draft'])->save();
+    $this->get(route('restaurants.show', $this->place->slug))->assertNotFound()->assertDontSee($expected);
+});
+
+it('handles explicit zero coordinates without truthiness and never builds arbitrary external targets', function () {
+    $place = new Place;
+    $place->latitude = 0;
+    $place->longitude = 0;
+    expect(app(GoogleMapsDirections::class)->forPlace($place))
+        ->toBe('https://www.google.com/maps/dir/?api=1&destination=0.0000000%2C0.0000000&travelmode=driving');
+    $place->longitude = null;
+    expect(app(GoogleMapsDirections::class)->forPlace($place))->toBeNull();
+});
+
+it('keeps deferred embedded routing closed even if legacy provider approval and budget are configured', function () {
+    config()->set(['maps.routes_approved' => true, 'maps.daily_route_limit' => 100]);
+    $provider = Mockery::mock(DirectionsProvider::class);
+    $provider->shouldNotReceive('drivingRoute');
+    app()->instance(DirectionsProvider::class, $provider);
+    $this->postJson($this->url, ['origin_query' => 'Fictional Park'])->assertServiceUnavailable()->assertJsonPath('error', 'unavailable');
 });
