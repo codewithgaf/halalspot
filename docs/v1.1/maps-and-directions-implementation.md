@@ -26,4 +26,4 @@ When map or routing configuration is absent, the restaurant address, trust summa
 
 ## Verification boundary
 
-Targeted server tests use isolated synthetic destinations and injected test providers. Browser tests intercept disposable browser responses and use local synthetic tiles; they do not activate an application provider. They verify consent, destination marker, responsive themes, distance/ETA display, denial/manual fallback, malformed responses and stale/canceled requests. These tests establish application behavior, not real provider accuracy or availability.
+Targeted server tests use isolated synthetic destinations and injected test providers. Browser tests intercept disposable browser responses and use local synthetic tiles; they do not activate an application provider. They verify consent, destination marker, responsive themes, distance/ETA display, denial/manual fallback, malformed responses, tile-network outage/loading and stale/canceled requests. These tests establish application behavior, not real provider accuracy or availability.

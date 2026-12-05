@@ -6,6 +6,8 @@ HalalSpot is a halal restaurant discovery platform designed to help people find 
 
 > **Project status:** Early development — MVP in progress.
 
+The [v1.1 roadmap](docs/v1.1/roadmap.md), [implementation tracker](docs/v1.1/implementation-tracker.md), and [QA report](docs/v1.1/qa.md) record the current founder-approved scope and actual verification. Iligan City is the launch/default market; eligible publication supports the Philippines nationwide. Current accepted evidence and authoritative geographic proof are mandatory for public visibility. Unknown status remains private. Live maps/geocoding/routing and production release remain gated. The feature lists below are historical plans; dining reviews and other community features are outside this v1.1 initiative.
+
 ## Project Goals
 
 - Help users discover halal dining options.

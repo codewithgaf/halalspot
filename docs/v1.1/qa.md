@@ -64,3 +64,67 @@ Public detail uses limited evidence summaries and eligible-photo URLs. Original 
 Eight report/reminder cases passed on SQLite (86 assertions) and on guarded PostgreSQL (86 assertions). They cover guest intake, minimal private data, duplicate suppression, validation/honeypot, rate limits, newly ineligible destinations, real MFA/permissions, stale review revisions, separate report/evidence decisions, 30/7-day declaration reminder windows and immediate overdue visibility loss. A real-browser guest-report/MFA-admin-resolution workflow passed (1 case); public certification stayed unchanged and report text remained private. TypeScript and PHPStan passed at the targeted checkpoint. Final full regression remains pending.
 
 Founder approved the separate report privacy/retention proposal during implementation; HS-REPORTS-001-v1 is now the default approved gate. An explicit empty gate still closes intake and is tested. No real reporter or live evidence data was submitted; all verification fixtures are isolated/synthetic.
+
+## Final independent verification (2026-12-05)
+
+The later checkpoints supersede the early in-progress traceability statuses above. No live provider, real issuer/certificate authentication or production data was used.
+
+| Gate                       | Executed result                                                  |
+| -------------------------- | ---------------------------------------------------------------- |
+| Full SQLite                | 591 passed, 20 expected skips, 3,868 assertions; exit 0          |
+| Full guarded PostgreSQL    | 611 passed, 3,940 assertions; database/user guard passed, exit 0 |
+| PHPStan level 7            | Passed, zero errors                                              |
+| TypeScript                 | Passed                                                           |
+| Pint                       | Passed                                                           |
+| Frontend formatting/lint   | 225 files formatted, 188 linted, no warnings/errors              |
+| New MAP browser contracts  | 4 passed against production bundle, exit 0                       |
+| npm ci/advisories          | Clean install; zero known npm vulnerabilities                    |
+| Production-bundle Chromium | 368 passed, exit 0 (CI=true, no Vite server)                     |
+| Production build           | Passed, exit 0                                                   |
+
+The PostgreSQL count includes a new independent-session evidence-approval lock test: a competing session cannot lock the restaurant, submission or issuer until the approval transaction commits. Existing stale-decision/lifecycle/report tests exercise conflict rejection. SQLite skips PostgreSQL-specific locks/constraints by design. All PHP suites ran serially because their fake disk is shared; browser fixtures use their separate guarded database/storage.
+
+Read-only development audit: restaurants:audit-public-eligibility reported one published restaurant and missing v1.1 schema, so eligibility_evaluated=false with null eligible/ineligible counts. No development migration, backfill or data mutation occurred. The command reports aggregates only; real operational reconciliation must run against a reviewed deployment with the new schema.
+
+A first MAP test run caught a mistaken expected fixture name; the marker correctly used the persisted restaurant name. The assertion now derives the expected name from the page heading and all three checks pass. Earlier targeted validation caught an unsupported Laravel rule; it was replaced with supported conditional prohibition and all 16 server route cases pass. No test failures were waived.
+
+### Final requirements-to-test traceability
+
+| Requirement            | Source of acceptance evidence                                                                              | Status                                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| TRUST-01..04, HAL-01A  | Admin/RestaurantHalalEvidenceTest, HalalIssuerRegistryTest; real-MFA halal evidence browser integration    | Implemented and verified (application core); actual issuer/SOP advisory operations partial                 |
+| TRUST-05 / HAL-01B     | RestaurantEvidenceReportingTest and evidence approval/expiry/fallback tests; report browser integration    | Implemented and verified (expiry/review/reminders/report core); retention execution partial                |
+| TRUST-06 / MFA         | Existing role, account status, login and MFA feature/browser regressions; separate verifier/issuer grants  | Implemented and verified                                                                                   |
+| TRUST-07 / concurrency | RestaurantEvidenceConcurrencyTest on PostgreSQL; stale expected-decision/revision tests                    | Implemented and verified for tested application transactions                                               |
+| GEO-01..04 / A-02B     | Publication/lifecycle tests and synthetic-source production rejection; explicit locality/coordinate checks | Partial: authoritative live containment source blocked                                                     |
+| DIS-01A                | RestaurantDiscoveryTrustTest; restaurant search, filter, results, location-selector browser regressions    | Implemented and verified (validated server filters, 12/page, stable ordering, persisted explicit locality) |
+| DIS-01B                | Public restaurant/detail/photo tests, private storage traversal tests, Saved Places regression             | Implemented and verified (public core)                                                                     |
+| HAL-01B privacy        | RestaurantEvidenceReportingTest, guest report/real-MFA private resolution browser flow                     | Implemented and verified (approved intake/review); operational hold/erasure/backup partial                 |
+| MAP-01                 | RestaurantDirectionsTest (16 server cases), restaurant-directions.spec.ts (3 browser cases)                | Partial: independent contracts/UI verified; live maps/geocoding/routes blocked                             |
+| ENG-TEST-001           | Full SQLite/PostgreSQL/Chromium, PHPStan, types, Pint, lint, build and source/diff review                  | Integrated results recorded here; remote CI awaits authorized push                                         |
+
+### Security review boundary
+
+Reviewed the centralized public query and every new public route, parent-scoped photo/evidence retrieval, private no-store responses, role/policy/MFA paths, append-only review records, approval/invalidation lock ordering, expiry and current-source checks, input bounds, origin/report data handling and provider closure. No public evidence paths, declarant details, report content, review notes or private provider keys are added to public props. Retention duration is approved, but destructive deletion/holds/redaction and backup execution need the operational procedure. No claim of database-superuser-proof immutability or full legal/WCAG compliance is made.
+
+Migration rollback now also refuses dropping populated locality/fingerprint/lifecycle metadata. Existing production history/media/relationships are preserved; old rows receive no synthetic evidence/proof. Direct SQL identity/location maintenance must invalidate scope and arrange reassessment. Application row locks do not constrain an operator bypassing application workflows.
+
+### Combined browser and visual-review findings
+
+The first complete browser run after MAP integration passed 366 cases and found an ambiguous status locator in the report test: the page now correctly has both directions-unavailable and report-receipt status messages. The assertion is scoped to receipt text; no application behavior was weakened. The complete rerun passed all 367 cases (2.5m) before the PHP security updates. A final full run against patched PHP dependencies follows below.
+
+Agent screenshot inspection covered the actual closed-provider detail page at 1280px light and 390px dark, using only the disposable fictional restaurant. It found a stray numeric zero from an empty classification condition; the condition is now explicitly boolean. Reinspection checks no horizontal overflow, accurate unavailable messaging and disabled directions while preserving address/trust/Saved Places/report content. This is limited agent visual review, not a complete manual keyboard/screen-reader/accessibility or live-map assessment. Local screenshots remain under /tmp/halalspot-v11-baseline, not committed as real launch-data evidence.
+
+Composer audit separately identified 29 pre-existing advisories across six packages. Targeted compatible updates cover Laravel, Symfony and WebAuthn; composer install and package discovery passed, and composer audit now reports no known advisories/abandoned packages. composer validate passed. PHPStan and production build passed after the update. Complete suites are rerun against installed patched versions; the final results below supersede earlier counts. See dependency-review.md for versions, sources and upgrade scope.
+
+The added rollback-preservation case initially tried mass-assigning an intentionally guarded locality field; the fixture now sets internal metadata explicitly. The test verifies rollback refusal without losing metadata when no geographic/history rows exist. This was a fixture correction; application mass-assignment protection remains intact.
+
+The production-bundle map checks now include tile outage/loading state (four targeted cases, all passed, exit 0). The initial outage fixture returned valid PNG bytes with HTTP 503; Chromium could still decode them, so that fixture did not establish unavailable imagery. A network-failure fixture now deterministically exercises Leaflet's tile-error path, confirms aria-busy clears and preserves destination/trust content. No application failure was waived.
+
+A local CI-mode attempt initially encountered the generated public/hot pointer left by the development-server run. That attempt was explicitly interrupted, the stale pointer from this session was removed, and production checks then used the built manifest with no Vite server. Some concurrent development-wrapper commands ended with SIGTERM even after browser success output; those exits are not counted as clean gates. TypeScript and PostgreSQL were rerun independently with exit 0, and the final production-bundle browser run is recorded below. Do not treat an interrupted command as a passing result.
+
+## Final clean execution checkpoint
+
+After all source changes and compatible dependency patches: full SQLite 591 passed, 20 expected skips, 3,868 assertions; full guarded PostgreSQL 611 passed, 3,940 assertions; full production-bundle Chromium 368 passed, exit 0. The browser command was CI=true npm run test:e2e, with no running Vite server or stale public/hot pointer. Production build, PHPStan, TypeScript, Pint, frontend formatting/lint, composer validate, npm audit, composer audit and git diff --check pass. Advisory audits report zero known vulnerabilities. No failure or interrupted wrapper exit is waived as a gate.
+
+Source review and local PR preparation are complete for the independent implementation. Remote main was rechecked and remains ac001858995d2f3016789366d0e60458563406b1. No authorized push exists, so new remote CI is unverified. No development/production migration, real issuer/certificate verification, external provider activation or deployment occurred. Complete manual accessibility/live-provider QA, qualified declaration review, operational retention/backup execution and authoritative geographic data remain release gates. The combined production Definition of Done remains partial.

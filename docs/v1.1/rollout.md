@@ -10,3 +10,11 @@ No deployment, non-test migration, live data mutation or push is authorized by t
 6. Verify expiry boundaries, private file authorization, roles/MFA, affected public surfaces, provider failures and operational queues. Separately obtain production authorization. Monitor review backlog, expiry/ineligibility and provider errors without recording private evidence or origins in ordinary logs.
 
 No production backup/restore or operational expiry/report queue verification has been performed. These remain release gates.
+
+## Read-only reconciliation command
+
+Run `php artisan restaurants:audit-public-eligibility` to obtain aggregate published/eligible/ineligible counts. It never writes records. If required schema is missing, it reports missing columns and eligibility_evaluated=false rather than pretending to assess records. The development audit on 2026-12-05 found one published restaurant and missing v1.1 schema; no migrations or eligibility changes were applied. An authorized operator must perform record-by-record reconciliation privately after the reviewed additive migration and before policy activation. Aggregate counts are a starting point, not an authenticity or geographic assessment.
+
+Rollback of the geographic/lifecycle migration refuses populated locality, fingerprint, revision or history data. The candidate registry also makes ordinary down() inappropriate once populated. Retain additive tables on code rollback and preserve the mandatory trust gate. No destructive retention job exists; approved 12-month policies require their operational holds, erasure/redaction, backup expiry and responsible owner before production.
+
+Before staff activation, review existing permission assignments and install the new certification-issuers.manage permission through the established authorized process. RolePermissionSeeder synchronizes default role grants; review its effect on any operational custom grants before using it. It does not appoint verifiers or issuer managers. HalalIssuerCandidateSeeder only adds missing pending candidates and must never be treated as current accreditation approval. Do not run the general development DatabaseSeeder against production to obtain these records. Record actual reviewer appointments and MFA enrollment separately.

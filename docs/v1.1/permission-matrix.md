@@ -1,0 +1,22 @@
+# v1.1 permission and authorization matrix
+
+Existing active-account, administrator-role and Fortify MFA middleware protect every new staff HTTP route. A permission alone does not bypass those boundaries. Service policies recheck sensitive actor authority inside locked transactions. Ordinary guest/authenticated discovery access never grants staff authority.
+
+| Operation                                                             | Required staff permission              | Additional constraints                                                                                                                    |
+| --------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Create draft                                                          | places.create                          | Existing draft workflow; no public eligibility granted                                                                                    |
+| Edit draft/private restaurant photos                                  | places.update                          | Draft state; exact restaurant/photo parent; existing private disk protections                                                             |
+| Submit business evidence                                              | places.update                          | Private intake policy version, active administrator/MFA; archived restaurant must first restore                                           |
+| Read/download evidence                                                | places.update or certifications.verify | Active administrator/MFA; exact parent; no public document endpoint                                                                       |
+| Approve/reject/correction/suspend/revoke/withdraw/invalidate evidence | certifications.verify                  | Active administrator/MFA; expected latest decision; valid transition; approval requires current scope/SOP/issuer or declaration procedure |
+| Register/activate/suspend/deactivate issuer                           | certification-issuers.manage           | Active administrator/MFA; reviewed accreditation/source/scope/dates; expected revision and audit                                          |
+| Publish/unpublish/archive/restore                                     | places.publish                         | Active administrator/MFA; expected lifecycle revision; publication also requires current evidence and approved geography                  |
+| Evidence attention/reminders                                          | places.update or certifications.verify | Active administrator/MFA; private status/deadline workspace                                                                               |
+| Investigate/resolve/reopen/dismiss report                             | reports.moderate                       | Active administrator/MFA; expected report revision, reason/history; no automatic evidence decision                                        |
+| Permanent restaurant deletion                                         | Nobody                                 | Out of scope; policy denies                                                                                                               |
+
+No default role receives certifications.verify or certification-issuers.manage. Ordinary administrator publication/management authority is not verification authority. reports.moderate does not grant certification verification. The existing moderator role does not gain entry to these administrator-only workspaces. Deliberate verifier/issuer appointments and appropriate enrollment/role/permission management remain operational responsibilities.
+
+Guests may search/view eligible destinations and submit bounded private reports under the approved report policy, CSRF and abuse controls. Saved Places use existing authentication/ownership protection. Public photos and directions recheck destination eligibility. Guests cannot view reports, original evidence, declarant information or internal decisions/notes.
+
+Acceptance evidence: real Fortify MFA feature/browser flows, role/account-status regressions, explicit verifier/issuer permission-denial tests, scoped private file tests and stale revision/concurrency tests. See qa.md. This document records implemented authorization; it does not appoint any real verifier or activate an issuer.
