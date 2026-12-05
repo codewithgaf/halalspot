@@ -29,6 +29,9 @@ export default defineConfig({
             timeout: 120_000,
             env: {
                 APP_ENV: 'testing',
+                MAPS_TILES_APPROVED: 'false',
+                MAPS_ROUTES_APPROVED: 'false',
+                GEOGRAPHY_TEST_FIXTURES: 'true',
                 DB_CONNECTION: 'sqlite',
                 DB_DATABASE: resolve('playwright/.cache/database.sqlite'),
                 DB_URL: '',

@@ -1,3 +1,5 @@
+import { RestaurantHalalStatus } from './restaurant-halal-status';
+import { Link } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
 import { RestaurantPhotoThumbnail } from './restaurant-photo-thumbnail';
 import { RestaurantDraftAction } from './restaurant-draft-action';
@@ -55,7 +57,18 @@ export function RestaurantTable({ restaurants }: Props) {
 
                                     <div className="min-w-0">
                                         <p className="font-semibold wrap-anywhere text-slate-900 dark:text-white">
-                                            {restaurant.name}
+                                            {restaurant.publication_url ? (
+                                                <Link
+                                                    href={
+                                                        restaurant.publication_url
+                                                    }
+                                                    className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-emerald-500"
+                                                >
+                                                    {restaurant.name}
+                                                </Link>
+                                            ) : (
+                                                restaurant.name
+                                            )}
                                         </p>
 
                                         <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
@@ -77,6 +90,13 @@ export function RestaurantTable({ restaurants }: Props) {
                                 <RestaurantPublicationStatus
                                     status={restaurant.publication_status}
                                 />
+                                {restaurant.effective_halal_status && (
+                                    <RestaurantHalalStatus
+                                        status={
+                                            restaurant.effective_halal_status
+                                        }
+                                    />
+                                )}
                             </td>
 
                             <td className="px-4 py-3 text-right">

@@ -1,289 +1,231 @@
+import { router, usePage } from '@inertiajs/react';
 import { ChevronDown, LocateFixed, MapPin } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import LocalityAutocomplete, {
+    type City,
+} from '@/components/locality-autocomplete';
+import type { DiscoveryFilters } from '@/types/halalspot/discovery';
 
-type Coordinates = {
-    latitude: number;
-    longitude: number;
-};
-
-type AppliedLocation = {
-    city: string;
-    radius: number;
-    coordinates: Coordinates | null;
-};
-
+function label(city: City | null | undefined) {
+    return city?.name.startsWith('City of ')
+        ? `${city.name.slice(8)} City`
+        : city?.name;
+}
 export default function LocationSelector() {
-    const [isOpen, setIsOpen] = useState(false);
-    const [city, setCity] = useState('');
-    const [radius, setRadius] = useState(10);
-    const [coordinates, setCoordinates] = useState<Coordinates | null>(null);
+    const { discoveryLocation, discoveryFilters } = usePage<{
+        discoveryLocation?: City | null;
+        discoveryFilters?: DiscoveryFilters;
+    }>().props;
+    const [open, setOpen] = useState(false);
+    const [selected, setSelected] = useState<City | null>(
+        discoveryLocation ?? null,
+    );
     const [locating, setLocating] = useState(false);
-    const [locationError, setLocationError] = useState('');
-    const [location, setLocation] = useState<AppliedLocation | null>(null);
-
-    const requestRef = useRef(0);
+    const [applying, setApplying] = useState(false);
+    const [error, setError] = useState('');
+    const request = useRef(0);
+    const pending = useRef(false);
+    const container = useRef<HTMLDivElement>(null);
+    const trigger = useRef<HTMLButtonElement>(null);
     const panelId = useId();
-    const cityId = useId();
-    const radiusId = useId();
-    const containerRef = useRef<HTMLDivElement>(null);
-    const triggerRef = useRef<HTMLButtonElement>(null);
-
-    function invalidateLocationRequest() {
-        requestRef.current += 1;
+    const appliedLabel =
+        label(discoveryLocation) ??
+        (discoveryLocation === null ? 'All Philippines' : 'Set location');
+    function close(focus = false) {
+        request.current++;
         setLocating(false);
+        setOpen(false);
+        if (focus) trigger.current?.focus();
     }
-
-    function closePanel(restoreFocus = false) {
-        invalidateLocationRequest();
-        setIsOpen(false);
-        if (restoreFocus) triggerRef.current?.focus();
-    }
-
-    function togglePanel() {
-        if (isOpen) {
-            closePanel();
-            return;
-        }
-
-        invalidateLocationRequest();
-        setCity(location?.coordinates ? '' : (location?.city ?? ''));
-        setCoordinates(location?.coordinates ?? null);
-        setRadius(location?.radius ?? 10);
-        setLocationError('');
-        setIsOpen(true);
-    }
-
     useEffect(() => {
-        if (!isOpen) return;
-
-        function handlePointerDown(event: PointerEvent) {
-            if (!containerRef.current?.contains(event.target as Node)) {
-                closePanel();
-            }
+        if (!open) return;
+        function outside(event: PointerEvent) {
+            if (!container.current?.contains(event.target as Node)) close();
         }
-
-        function handleKeyDown(event: KeyboardEvent) {
-            if (event.key === 'Escape') {
-                closePanel(true);
-            }
+        function escape(event: KeyboardEvent) {
+            if (event.key === 'Escape') close(true);
         }
-
-        document.addEventListener('pointerdown', handlePointerDown);
-        document.addEventListener('keydown', handleKeyDown);
-
+        document.addEventListener('pointerdown', outside);
+        document.addEventListener('keydown', escape);
         return () => {
-            requestRef.current += 1;
-            document.removeEventListener('pointerdown', handlePointerDown);
-            document.removeEventListener('keydown', handleKeyDown);
+            request.current++;
+            document.removeEventListener('pointerdown', outside);
+            document.removeEventListener('keydown', escape);
         };
-    }, [isOpen]);
-
-    function useCurrentLocation() {
+    }, [open]);
+    function apply(locality: string) {
+        if (pending.current) return;
+        pending.current = true;
+        setApplying(true);
+        setError('');
+        router.get(
+            '/',
+            { ...discoveryFilters, locality, page: 1 },
+            {
+                preserveScroll: true,
+                onSuccess: () => close(true),
+                onHttpException: () => {
+                    setError(
+                        'Unable to apply this location. Please select a recognized Philippine city and try again.',
+                    );
+                    return false;
+                },
+                onNetworkError: () => {
+                    setError(
+                        'Connection interrupted. Your previous discovery location is retained.',
+                    );
+                    return false;
+                },
+                onFinish: () => {
+                    pending.current = false;
+                    setApplying(false);
+                },
+            },
+        );
+    }
+    function locate() {
         if (locating) return;
-
         if (!navigator.geolocation) {
-            setLocationError(
-                'Your browser does not support location access. Enter a city instead.',
+            setError(
+                'Your browser does not support location access. Choose a city instead.',
             );
             return;
         }
-
-        const request = ++requestRef.current;
+        const current = ++request.current;
         setLocating(true);
-        setLocationError('');
-
+        setError('');
         navigator.geolocation.getCurrentPosition(
-            ({ coords }) => {
-                if (request !== requestRef.current) return;
-
-                setCoordinates({
-                    latitude: coords.latitude,
-                    longitude: coords.longitude,
-                });
-                setCity('');
+            () => {
+                if (current !== request.current) return;
                 setLocating(false);
-            },
-            (error) => {
-                if (request !== requestRef.current) return;
-
-                setLocating(false);
-                setLocationError(
-                    error.code === 1
-                        ? 'Location access was denied. Allow it in your browser or enter a city.'
-                        : 'Unable to find your location. Try again or enter a city.',
+                // No reverse-geocoding provider is approved. Never store or transmit this position.
+                setError(
+                    'City lookup from your position is unavailable. Choose a Philippine city instead.',
                 );
             },
-            { timeout: 10000, maximumAge: 60000 },
+            (failure) => {
+                if (current !== request.current) return;
+                setLocating(false);
+                setError(
+                    failure.code === 1
+                        ? 'Location access was denied. Choose a city instead.'
+                        : failure.code === 3
+                          ? 'Location request timed out. Choose a city instead.'
+                          : 'Your position is unavailable. Choose a city instead.',
+                );
+            },
+            { timeout: 10000, maximumAge: 0 },
         );
     }
-
-    const locationLabel = location
-        ? `${location.city}, within ${location.radius} km`
-        : 'Set location';
-    const compactLocationLabel = location?.city ?? 'Set location';
     return (
         <div
-            ref={containerRef}
+            ref={container}
             className="relative shrink-0"
             onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) {
-                    closePanel();
-                }
+                if (
+                    !pending.current &&
+                    !event.currentTarget.contains(event.relatedTarget)
+                )
+                    close();
             }}
         >
             <button
-                ref={triggerRef}
+                ref={trigger}
                 type="button"
-                aria-label={locationLabel}
-                title={locationLabel}
-                aria-expanded={isOpen}
-                aria-controls={isOpen ? panelId : undefined}
-                onClick={togglePanel}
-                className="flex h-10 max-w-29.5 items-center justify-center gap-1 rounded-full border border-border bg-background px-2 text-xs font-medium text-foreground shadow-sm transition-colors hover:border-brand/40 hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:max-w-[180px] sm:gap-2 sm:px-3 lg:h-10 lg:max-w-[160px]"
+                aria-label="Set location"
+                title={appliedLabel}
+                aria-expanded={open}
+                aria-controls={open ? panelId : undefined}
+                onClick={() => {
+                    if (open) close();
+                    else {
+                        setSelected(discoveryLocation ?? null);
+                        setError('');
+                        setOpen(true);
+                    }
+                }}
+                className="flex h-10 max-w-29.5 items-center justify-center gap-1 rounded-full border border-border bg-background px-2 text-xs font-medium text-foreground shadow-sm transition-colors hover:border-brand/40 hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:max-w-[180px] sm:gap-2 sm:px-3 lg:max-w-[160px]"
             >
                 <MapPin
                     aria-hidden="true"
                     className="size-4 shrink-0 text-brand"
                 />
-
-                <span className="min-w-0 truncate">{compactLocationLabel}</span>
-
+                <span className="min-w-0 truncate">{appliedLabel}</span>
                 <ChevronDown
                     aria-hidden="true"
-                    className={`hidden size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none sm:block ${
-                        isOpen ? 'rotate-180' : ''
-                    }`}
+                    className="hidden size-3.5 shrink-0 sm:block"
                 />
             </button>
-
-            {isOpen && (
+            {open && (
                 <div
                     id={panelId}
                     role="region"
                     aria-label="Location options"
-                    className="absolute top-full left-1/2 z-50 mt-2 max-h-[min(360px,calc(100dvh-100px))] w-[min(300px,calc(100vw-32px))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background p-3 shadow-xl lg:left-0 lg:w-80 lg:translate-x-0"
+                    className="absolute top-full left-1/2 z-50 mt-2 max-h-[calc(100dvh-100px)] w-[min(300px,calc(100vw-32px))] -translate-x-1/2 overflow-y-auto rounded-xl border border-border bg-background p-3 shadow-xl lg:left-0 lg:w-80 lg:translate-x-0"
                 >
-                    <form
-                        className="mt-2 space-y-4"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            if ((!city.trim() && !coordinates) || locating)
-                                return;
-
-                            setLocation({
-                                city: coordinates
-                                    ? 'Current location'
-                                    : city.trim(),
-                                radius,
-                                coordinates,
-                            });
-                            closePanel(true);
+                    <fieldset
+                        disabled={applying}
+                        className="space-y-4"
+                        onInput={() => {
+                            request.current++;
+                            setLocating(false);
+                            setError('');
                         }}
                     >
-                        <div className="space-y-2">
-                            <label
-                                htmlFor={cityId}
-                                className="text-sm font-medium text-foreground"
-                            >
-                                City or area
-                            </label>
-                            <input
-                                id={cityId}
-                                name="city"
-                                type="text"
-                                autoComplete="address-level2"
-                                placeholder="Enter your city or area"
-                                required={!coordinates}
-                                maxLength={100}
-                                value={city}
-                                onChange={(event) => {
-                                    invalidateLocationRequest();
-                                    setCoordinates(null);
-                                    setLocationError('');
-                                    setCity(event.target.value);
-                                }}
-                                className="h-11 w-full rounded-xl border border-border bg-background px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-brand"
-                            />
-                            <button
-                                type="button"
-                                onClick={useCurrentLocation}
-                                aria-disabled={locating}
-                                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium text-brand hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-disabled:cursor-wait aria-disabled:opacity-50"
-                            >
-                                <LocateFixed
-                                    aria-hidden="true"
-                                    className="size-4 shrink-0"
-                                />
-                                {locating
-                                    ? 'Finding your location…'
-                                    : 'Use my current location'}
-                            </button>
-                            {coordinates && (
-                                <p
-                                    role="status"
-                                    className="text-sm text-muted-foreground"
-                                >
-                                    Current location selected.
-                                </p>
-                            )}
-                            {locationError && (
-                                <p
-                                    role="alert"
-                                    className="text-sm text-destructive"
-                                >
-                                    {locationError}
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                                <label
-                                    htmlFor={radiusId}
-                                    className="text-sm font-medium text-foreground"
-                                >
-                                    Search radius
-                                </label>
-                                <output
-                                    htmlFor={radiusId}
-                                    className="text-sm font-medium text-brand"
-                                >
-                                    {radius} km
-                                </output>
-                            </div>
-                            <input
-                                id={radiusId}
-                                name="radius"
-                                type="range"
-                                min={1}
-                                max={50}
-                                step={1}
-                                value={radius}
-                                aria-valuetext={`${radius} ${radius === 1 ? 'kilometer' : 'kilometers'}`}
-                                onChange={(event) =>
-                                    setRadius(Number(event.target.value))
-                                }
-                                className="h-6 w-full cursor-pointer accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                            />
-                            <div
-                                className="flex justify-between text-xs text-muted-foreground"
-                                aria-hidden="true"
-                            >
-                                <span>1 km</span>
-                                <span>50 km</span>
-                            </div>
-                        </div>
-
+                        <LocalityAutocomplete
+                            key={open ? 'open' : 'closed'}
+                            searchUrl="/localities/search"
+                            initialCity={selected}
+                            onSelect={(city) => {
+                                request.current++;
+                                setLocating(false);
+                                setSelected(city);
+                                setError('');
+                            }}
+                            label="City or area"
+                            helpText="Choose a recognized Philippine city or municipality, or explore nationwide."
+                            placeholder="Search Philippine cities"
+                        />
                         <button
-                            type="submit"
-                            disabled={
-                                (!city.trim() && !coordinates) || locating
-                            }
-                            className="h-11 w-full rounded-xl bg-brand px-4 text-sm font-medium text-white transition-colors hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
+                            type="button"
+                            onClick={locate}
+                            aria-disabled={locating}
+                            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-3 text-sm text-brand"
                         >
-                            Apply location
+                            <LocateFixed
+                                className="size-4"
+                                aria-hidden="true"
+                            />
+                            {locating
+                                ? 'Finding your location…'
+                                : 'Use my current location'}
                         </button>
-                    </form>
+                        <button
+                            type="button"
+                            disabled={!selected || applying}
+                            onClick={() => {
+                                if (selected) apply(selected.code);
+                            }}
+                            className="min-h-11 w-full rounded-xl bg-brand px-3 font-semibold text-white disabled:opacity-50"
+                        >
+                            {applying ? 'Applying…' : 'Apply location'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => apply('all')}
+                            className="min-h-11 w-full rounded-xl border px-3 text-sm font-semibold"
+                        >
+                            Explore all Philippines
+                        </button>
+                    </fieldset>
+                    {error && (
+                        <p
+                            role="alert"
+                            className="mt-3 text-sm text-destructive"
+                        >
+                            {error}
+                        </p>
+                    )}
                 </div>
             )}
         </div>

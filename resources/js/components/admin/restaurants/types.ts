@@ -6,6 +6,11 @@ export type DirectoryRestaurant = {
     city: string;
     publication_status: RestaurantPublicationStatus;
     cover_photo_url: string | null;
+    publication_url?: string | null;
+    effective_halal_status?:
+        | 'unknown'
+        | 'verified_certification'
+        | 'self_declared';
 };
 
 export type RestaurantDirectoryFilters = {
@@ -33,6 +38,7 @@ export type RestaurantDirectoryStats = {
 };
 
 export type RestaurantDirectoryProps = {
+    canReviewReports?: boolean;
     restaurants: PaginatedRestaurants;
     filters: RestaurantDirectoryFilters;
     stats: RestaurantDirectoryStats;

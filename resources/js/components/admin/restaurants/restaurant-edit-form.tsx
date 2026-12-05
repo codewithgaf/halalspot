@@ -1,3 +1,8 @@
+import { RestaurantLocationPicker } from './restaurant-location-picker';
+import type { MapPresentation } from '@/types/halalspot/directions';
+import LocalityAutocomplete, {
+    type City,
+} from '@/components/locality-autocomplete';
 import { Link, router, useForm } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -25,6 +30,10 @@ export type EditableRestaurant = {
     id: number;
     name: string;
     city: string;
+    locality_code?: string | null;
+    locality?: City | null;
+    latitude?: string | null;
+    longitude?: string | null;
     province: string | null;
     description: string | null;
     address: string | null;
@@ -37,12 +46,16 @@ export type EditableRestaurant = {
     photos: RestaurantPhoto[];
 };
 type Props = {
+    map?: MapPresentation | null;
     restaurant: EditableRestaurant;
     cuisines: ClassificationOption[];
     categories: ClassificationOption[];
     onBusyChange: (busy: boolean) => void;
 };
 type EditFormData = {
+    locality_code: string | null;
+    latitude: string;
+    longitude: string;
     name: string;
     description: string;
     address: string;
@@ -55,6 +68,7 @@ const inputStyles =
     'mt-2 min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-500 dark:border-white/15 dark:bg-[#12251d] dark:text-white';
 
 export function RestaurantEditForm({
+    map = null,
     restaurant,
     cuisines,
     categories,
@@ -67,6 +81,9 @@ export function RestaurantEditForm({
         cuisines: [...restaurant.cuisine_ids],
     }));
     const form = useForm<EditFormData>({
+        locality_code: restaurant.locality_code ?? null,
+        latitude: restaurant.latitude ?? '',
+        longitude: restaurant.longitude ?? '',
         name: restaurant.name,
         description: restaurant.description ?? '',
         address: restaurant.address ?? '',
@@ -153,8 +170,22 @@ export function RestaurantEditForm({
         if (!beginOperation('details')) return;
         setSubmissionError('');
         form.transform(
-            ({ restaurant_category_id, cuisine_ids, ...details }) => ({
+            ({
+                restaurant_category_id,
+                cuisine_ids,
+                locality_code,
+                latitude,
+                longitude,
+                ...details
+            }) => ({
                 ...details,
+                ...(locality_code !== (restaurant.locality_code ?? null)
+                    ? { locality_code }
+                    : {}),
+                ...(latitude !== (restaurant.latitude ?? '') ||
+                longitude !== (restaurant.longitude ?? '')
+                    ? { latitude, longitude }
+                    : {}),
                 ...(restaurant_category_id === baseline.category
                     ? {}
                     : { restaurant_category_id }),
@@ -280,10 +311,30 @@ export function RestaurantEditForm({
                             </dd>
                         </div>
                     </dl>
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
-                        City, province and map editing will be available in a
-                        future update.
-                    </p>
+                    <LocalityAutocomplete
+                        initialCity={restaurant.locality ?? null}
+                        label="Change Philippine city or municipality"
+                        error={form.errors.locality_code}
+                        onSelect={(city) =>
+                            form.setData('locality_code', city?.code ?? null)
+                        }
+                        helpText="Changing locality or coordinates requires evidence and geographic reassessment. A locality selection alone is not geographic verification."
+                    />
+                    <RestaurantLocationPicker
+                        map={map}
+                        latitude={form.data.latitude}
+                        longitude={form.data.longitude}
+                        disabled={busy}
+                        errors={form.errors}
+                        onChange={(latitude, longitude) => {
+                            form.setData((data) => ({
+                                ...data,
+                                latitude,
+                                longitude,
+                            }));
+                            form.clearErrors('latitude', 'longitude');
+                        }}
+                    />
                     <div>
                         <label
                             htmlFor="edit-address"

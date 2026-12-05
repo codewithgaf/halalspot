@@ -12,6 +12,7 @@ export type City = {
 };
 
 type Props = {
+    searchUrl?: string;
     initialCity: City | null;
     error?: string;
     required?: boolean;
@@ -41,6 +42,7 @@ function formatLocation(city: City): string {
 }
 
 export default function LocalityAutocomplete({
+    searchUrl = '/settings/localities/search',
     initialCity,
     error,
     required = false,
@@ -98,7 +100,7 @@ export default function LocalityAutocomplete({
                 }
 
                 const response = await fetch(
-                    `/settings/localities/search?${params.toString()}`,
+                    `${searchUrl}?${params.toString()}`,
                     {
                         method: 'GET',
                         headers: {
@@ -141,7 +143,7 @@ export default function LocalityAutocomplete({
             clearTimeout(timeout);
             controller.abort();
         };
-    }, [trimmedQuery, isOpen, provinceFilter]);
+    }, [trimmedQuery, isOpen, provinceFilter, searchUrl]);
 
     function handleQueryChange(value: string) {
         if (selectedCity) {

@@ -3,9 +3,11 @@
 namespace Database\Seeders;
 
 use App\Models\Place;
+use App\Support\PhilippineLocalityDirectory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
+use Tests\Support\EligibleRestaurant;
 
 class E2ePlaceSeeder extends Seeder
 {
@@ -81,7 +83,15 @@ class E2ePlaceSeeder extends Seeder
                 ? ($place->published_at ?? now())
                 : null;
 
+            $officialName = match ($data['city']) {
+                'Iligan City' => 'City of Iligan', 'Marawi City' => 'City of Marawi', 'Davao City' => 'City of Davao',
+            };
+            $locality = collect(app(PhilippineLocalityDirectory::class)->all())->firstWhere('name', $officialName);
+            $place->locality_code = $locality['code'] ?? null;
             $place->save();
+            if ($data['status'] === 'published') {
+                EligibleRestaurant::prepare($place);
+            }
         }
     }
 }

@@ -3,6 +3,7 @@
 use App\Models\Place;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\EligibleRestaurant;
 
 test('guests are redirected to the login page', function () {
     $response = $this->get(route('dashboard'));
@@ -42,6 +43,7 @@ test('dashboard shows only the users own published saved places', function () {
         'publication_status' => 'published',
         'published_at' => now(),
     ])->save();
+    EligibleRestaurant::prepare($ownPlace);
 
     $otherPlace = Place::query()->create([
         'name' => 'Another User Restaurant',
@@ -56,6 +58,7 @@ test('dashboard shows only the users own published saved places', function () {
         'publication_status' => 'published',
         'published_at' => now(),
     ])->save();
+    EligibleRestaurant::prepare($otherPlace);
 
     $user->savedPlaces()->attach($ownPlace->id);
     $otherUser->savedPlaces()->attach($otherPlace->id);
@@ -108,6 +111,7 @@ test('dashboard excludes draft and archived saved places', function () {
                 ? now()
                 : null,
         ])->save();
+        EligibleRestaurant::prepare($place);
 
         $user->savedPlaces()->attach($place->id);
     }
@@ -145,6 +149,7 @@ test('dashboard shows the three most recently saved published places', function 
             'publication_status' => 'published',
             'published_at' => now(),
         ])->save();
+        EligibleRestaurant::prepare($place);
 
         // Give each save a different timestamp.
         $savedAt = now()->subDays(4 - $i);

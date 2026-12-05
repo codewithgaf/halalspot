@@ -4,7 +4,9 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\Place;
 use App\Services\RestaurantClassification;
+use App\Support\PhilippineLocalityDirectory;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class UpdateRestaurantDraftRequest extends FormRequest
@@ -41,6 +43,7 @@ class UpdateRestaurantDraftRequest extends FormRequest
 
         return [
             ...app(RestaurantClassification::class)->rules($place instanceof Place ? $place : null),
+            'locality_code' => ['sometimes', 'nullable', 'string', Rule::in(app(PhilippineLocalityDirectory::class)->codes())],
             'name' => ['required', 'string', 'max:255'],
             'city' => ['sometimes', 'required', 'string', 'max:150'],
 

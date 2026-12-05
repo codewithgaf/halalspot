@@ -2,6 +2,7 @@
 
 use App\Models\Place;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\EligibleRestaurant;
 
 it('returns only published places for public discovery', function () {
     $draft = Place::create([
@@ -22,6 +23,7 @@ it('returns only published places for public discovery', function () {
     $published->publication_status = 'published';
     $published->published_at = now();
     $published->save();
+    EligibleRestaurant::prepare($published);
 
     $archived = Place::create([
         'name' => 'Archived Restaurant',
@@ -61,6 +63,7 @@ it('provides only published places to public homepage visitors', function () {
     $published->publication_status = 'published';
     $published->published_at = now();
     $published->save();
+    EligibleRestaurant::prepare($published);
 
     $archived = Place::create([
         'name' => 'Archived Restaurant',

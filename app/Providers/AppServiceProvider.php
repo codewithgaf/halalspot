@@ -2,10 +2,17 @@
 
 namespace App\Providers;
 
+use App\Services\Geography\GeographicVerifier;
+use App\Services\Geography\UnavailableGeographicVerifier;
+use App\Services\Maps\DirectionsProvider;
+use App\Services\Maps\UnavailableDirectionsProvider;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Events\ValidTwoFactorAuthenticationCodeProvided;
@@ -17,7 +24,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(GeographicVerifier::class, UnavailableGeographicVerifier::class);
+        $this->app->bind(DirectionsProvider::class, UnavailableDirectionsProvider::class);
     }
 
     /**
@@ -26,6 +34,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        RateLimiter::for('halal-reports', function (Request $request): array {
+            $identity = hash('sha256', (string) $request->ip());
+
+            return [Limit::perMinute(3)->by('minute:'.$identity), Limit::perHour(10)->by('hour:'.$identity)];
+        });
 
         Event::listen(
             ValidTwoFactorAuthenticationCodeProvided::class,
