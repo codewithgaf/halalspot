@@ -41,6 +41,7 @@ class PublicRestaurantEligibility
                     ->whereColumn('place_id', 'places.id')
                     ->whereColumn('scope_fingerprint', 'places.trust_scope_fingerprint')
                     ->whereColumn('locality_code', 'places.locality_code')
+                    ->whereNull('invalidated_at')
                     ->whereIn('source_key', $sources)->where('expires_at', '>', now('UTC'));
                 if (! VerifyRestaurantGeography::syntheticAllowed()) {
                     $geo->where('is_synthetic', false);
@@ -60,7 +61,11 @@ class PublicRestaurantEligibility
         $query->whereDate('valid_from', '<=', $today)->whereDate('valid_until', '>=', $today)
             ->whereHas('latestDecision', fn ($decision) => $decision->where('decision', 'approved')
                 ->where('review_policy_version', config('halal.review_policy_version') ?: '__disabled__')
-                ->where('reassess_by', '>=', $today))
+                ->where('reassess_by', '>=', $today)
+                ->where(fn ($stamp) => $stamp->where('restaurant_halal_evidence.kind', 'declaration')
+                    ->orWhereExists(fn ($issuer) => $issuer->selectRaw('1')->from('halal_issuers')
+                        ->whereColumn('halal_issuers.key', 'restaurant_halal_evidence.issuer_key')
+                        ->whereColumn('halal_issuers.verification_epoch', 'restaurant_halal_decisions.issuer_verification_epoch'))))
             ->where(function (Builder $evidence) use ($today, $kind): void {
                 if ($kind !== 'declaration') {
                     $evidence->where(function (Builder $cert) use ($today): void {

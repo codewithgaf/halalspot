@@ -146,7 +146,8 @@ class RestaurantEvidenceWorkflow
                 'decision' => $decision,
                 'reason' => $data['reason'],
                 'source_reference' => $data['source_reference'] ?? null,
-                'review_policy_version' => $policy,
+                'review_policy_version' => $policy['version'] ?? null,
+                'issuer_verification_epoch' => $policy['issuer_epoch'] ?? null,
                 'reassess_by' => $decision === 'approved' ? min($submission->valid_until->toDateString(), $data['reassess_by'] ?? now('Asia/Manila')->addDays(179)->toDateString()) : null,
                 'decided_at' => now('UTC'),
             ])->save();
@@ -175,14 +176,20 @@ class RestaurantEvidenceWorkflow
         }
     }
 
-    private function approvalPolicy(RestaurantHalalEvidence $submission, Place $place): string
+    /** @return array{version: string, issuer_epoch: ?int} */
+    private function approvalPolicy(RestaurantHalalEvidence $submission, Place $place): array
     {
         $policy = config('halal.review_policy_version');
         if (! is_string($policy) || $policy === '') {
             throw ValidationException::withMessages(['decision' => 'Approval awaits an approved verification SOP.']);
         }
-        if ($submission->kind === 'certification' && ! HalalIssuer::query()->where('key', $submission->issuer_key)->lockForUpdate()->first()?->isCurrentlyEligible()) {
-            throw ValidationException::withMessages(['decision' => 'The issuing organization is not approved under the current source policy.']);
+        $issuerEpoch = null;
+        if ($submission->kind === 'certification') {
+            $issuer = HalalIssuer::query()->where('key', $submission->issuer_key)->lockForUpdate()->first();
+            if (! $issuer?->isCurrentlyEligible()) {
+                throw ValidationException::withMessages(['decision' => 'The issuing organization is not approved under the current source policy.']);
+            }
+            $issuerEpoch = $issuer->verification_epoch;
         }
         if ($submission->kind === 'declaration' && ! config('halal.declarations_enabled')) {
             throw ValidationException::withMessages(['decision' => 'Declaration acceptance awaits an approved procedure.']);
@@ -195,6 +202,6 @@ class RestaurantEvidenceWorkflow
             throw ValidationException::withMessages(['decision' => 'Evidence must be currently valid before approval.']);
         }
 
-        return $policy;
+        return ['version' => $policy, 'issuer_epoch' => $issuerEpoch];
     }
 }

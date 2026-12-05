@@ -10,7 +10,7 @@ class HalalIssuer extends Model
 {
     protected function casts(): array
     {
-        return ['revision' => 'integer'];
+        return ['revision' => 'integer', 'verification_epoch' => 'integer'];
     }
 
     public function isCurrentlyEligible(): bool

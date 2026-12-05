@@ -57,6 +57,7 @@ class IssuerRegistry
             'valid_until' => ['exclude_unless:status,active', 'required', 'date_format:Y-m-d', 'after_or_equal:'.$today],
             'reassess_by' => ['exclude_unless:status,active', 'required', 'date_format:Y-m-d', 'after_or_equal:'.$today, 'before_or_equal:'.now('Asia/Manila')->addDays(179)->toDateString()],
             'scope_confirmed' => ['required_if:status,active', 'accepted_if:status,active'],
+            'material_scope_change' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -71,14 +72,26 @@ class IssuerRegistry
             Gate::forUser($actor->fresh())->authorize('manage', HalalIssuer::class);
             abort_unless($current->revision === (int) $data['expected_revision'], 409, 'Issuer changed. Reload before reassessment.');
             $previous = $current->status;
-            $assessment = collect($data)->except(['reason', 'expected_revision', 'scope_confirmed'])->all();
+            $previousEpoch = $current->verification_epoch;
+            // Routine date/reference renewal preserves approvals. A suspension,
+            // deactivation or changed scope permanently separates earlier approvals.
+            // Reactivation also protects legacy suspended/inactive baseline records.
+            $invalidates = $data['status'] !== 'active'
+                || in_array($previous, ['suspended', 'inactive'], true)
+                || ($data['material_scope_change'] ?? false)
+                || (isset($data['certification_scope']) && trim($data['certification_scope']) !== trim($current->certification_scope ?? ''));
+            $assessment = collect($data)->except(['reason', 'expected_revision', 'scope_confirmed', 'material_scope_change'])->all();
             $current->forceFill([
                 ...$assessment,
                 'verified_on' => $data['status'] === 'active' ? now('Asia/Manila')->toDateString() : $current->verified_on,
                 'reviewed_by' => $actor->id,
                 'revision' => $current->revision + 1,
+                'verification_epoch' => $previousEpoch + ($invalidates ? 1 : 0),
             ])->save();
-            $this->audit($actor, $current, $previous, $data['reason'], $assessment);
+            $this->audit($actor, $current, $previous, $data['reason'], [
+                ...$assessment, 'material_scope_change' => (bool) ($data['material_scope_change'] ?? false),
+                'previous_verification_epoch' => $previousEpoch, 'verification_epoch' => $current->verification_epoch,
+            ]);
 
             return $current;
         });

@@ -201,6 +201,7 @@ function IssuerAssessment({ issuer }: { issuer: Issuer }) {
         valid_until: issuer.valid_until ?? '',
         reassess_by: '',
         scope_confirmed: false,
+        material_scope_change: false,
     });
     const [open, setOpen] = useState(false);
     const pending = useRef(false);
@@ -268,7 +269,9 @@ function IssuerAssessment({ issuer }: { issuer: Issuer }) {
                             Record an accountable assessment. Approval requires
                             current accreditation and relevant scope; a product
                             certificate alone does not cover an entire
-                            restaurant.
+                            restaurant. Suspension, deactivation or changed
+                            scope requires fresh certificate evidence review
+                            before earlier verified claims can return.
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={submit} className="space-y-4">
@@ -416,6 +419,30 @@ function IssuerAssessment({ issuer }: { issuer: Issuer }) {
                                     </label>
                                     <InputError
                                         message={form.errors.scope_confirmed}
+                                    />
+                                    <label className="flex min-h-11 items-start gap-3 text-sm">
+                                        <input
+                                            type="checkbox"
+                                            checked={
+                                                form.data.material_scope_change
+                                            }
+                                            onChange={(event) =>
+                                                form.setData(
+                                                    'material_scope_change',
+                                                    event.target.checked,
+                                                )
+                                            }
+                                            className="mt-1 size-4"
+                                        />
+                                        Material accreditation scope change,
+                                        even if the scope wording is unchanged.
+                                        Updated scope wording also requires
+                                        certificate reassessment automatically.
+                                    </label>
+                                    <InputError
+                                        message={
+                                            form.errors.material_scope_change
+                                        }
                                     />
                                 </>
                             )}

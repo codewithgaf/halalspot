@@ -20,7 +20,7 @@ class RestaurantHalalDecision extends Model
 
     protected function casts(): array
     {
-        return ['decided_at' => 'immutable_datetime'];
+        return ['decided_at' => 'immutable_datetime', 'issuer_verification_epoch' => 'integer'];
     }
 
     protected static function booted(): void

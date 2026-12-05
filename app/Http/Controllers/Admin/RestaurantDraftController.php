@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreRestaurantDraftRequest;
 use App\Http\Requests\Admin\UpdateRestaurantDraftRequest;
 use App\Models\Place;
+use App\Services\Geography\VerifyRestaurantGeography;
 use App\Services\Halal\RestaurantEvidenceWorkflow;
 use App\Services\Maps\MapPresentation;
 use App\Services\RestaurantClassification;
@@ -203,6 +204,9 @@ class RestaurantDraftController extends Controller
             }
 
             $draft->save();
+            if ($draft->wasChanged('trust_scope_fingerprint')) {
+                app(VerifyRestaurantGeography::class)->invalidateSuperseded($draft, $request->user());
+            }
             app(RestaurantEvidenceWorkflow::class)->invalidateChangedScope($draft, $request->user());
             app(RestaurantClassification::class)->apply($draft, $validated);
         });
