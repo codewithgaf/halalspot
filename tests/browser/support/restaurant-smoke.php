@@ -7,6 +7,7 @@ use App\Models\RestaurantCategory;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Fortify\Fortify;
 use PragmaRX\Google2FA\Google2FA;
 
@@ -116,6 +117,84 @@ if ($action === 'otp') {
         'cuisines' => $place->restaurantDetail?->cuisines()->orderBy('slug')->pluck('slug')->all(),
         'photos' => $place->photos()->count(),
     ], JSON_THROW_ON_ERROR);
+} elseif (in_array($action, [
+    'media-fixture',
+    'media-state',
+    'media-cleanup',
+], true)) {
+    $expectedStorage = realpath(
+        base_path('playwright/.cache/private-storage')
+    );
+
+    $actualStorage = realpath(
+        config('filesystems.disks.local.root')
+    );
+
+    if (
+        $expectedStorage === false
+        || $actualStorage !== $expectedStorage
+        || is_link(base_path('playwright/.cache/private-storage'))
+    ) {
+        throw new RuntimeException(
+            'Media fixtures require isolated Playwright private storage.'
+        );
+    }
+
+    $disk = Storage::disk('local');
+    $slug = 'e2e-real-media-restaurant';
+
+    if ($action === 'media-fixture') {
+        $place = Place::create([
+            'slug' => $slug,
+            'name' => 'E2E Real Media Restaurant',
+            'city' => 'City of Iligan',
+            'description' => 'Disposable media integration fixture.',
+            'address' => 'Fictional browser test address',
+            'latitude' => 8.228,
+            'longitude' => 124.245,
+        ]);
+
+        echo $place->id;
+    } elseif ($action === 'media-state') {
+        $place = Place::where('slug', $slug)->firstOrFail();
+
+        echo json_encode([
+            'id' => $place->id,
+            'photos' => $place->photos()
+                ->orderBy('position')
+                ->get()
+                ->map(fn ($photo) => [
+                    'id' => $photo->id,
+                    'path' => $photo->path,
+                    'position' => $photo->position,
+                    'is_cover' => (bool) $photo->is_cover,
+                    'exists' => $disk->exists($photo->path),
+                    'size' => $disk->exists($photo->path)
+                        ? $disk->size($photo->path)
+                        : null,
+                ])->all(),
+            'files' => $disk->allFiles(
+                'restaurant-photos/'.$place->id
+            ),
+        ], JSON_THROW_ON_ERROR);
+    } else {
+        $place = Place::where('slug', $slug)->first();
+
+        if ($place) {
+            $directory = 'restaurant-photos/'.$place->id;
+
+            if (
+                $disk->directoryExists($directory)
+                && ! $disk->deleteDirectory($directory)
+            ) {
+                throw new RuntimeException(
+                    'Unable to clean up isolated media fixture.'
+                );
+            }
+
+            $place->delete();
+        }
+    }
 } else {
     throw new RuntimeException('Unsupported browser fixture action.');
 }

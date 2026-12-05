@@ -314,7 +314,14 @@ test('prefills restaurant details and submits edited values', async ({
         page.getByRole('alert', {
             name: '',
         }),
-    ).toContainText('You can upload only 3 more photo(s).');
+    ).toContainText('You can select up to 3 more photo(s).');
+
+    // Reject the entire invalid batch without creating previews.
+    await expect(
+        page.getByRole('region', {
+            name: 'Selected for upload',
+        }),
+    ).toHaveCount(0);
 
     // Prevent the invalid upload.
     await expect(

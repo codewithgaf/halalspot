@@ -642,9 +642,97 @@ test('upload, cover and removal refreshes retain all unsaved fields and selectio
     await expect(page.getByRole('alert')).toContainText(
         'Connection interrupted',
     );
+
     expect(uploads).toBe(1);
     await assertUnsaved();
-    await page.getByRole('button', { name: 'Upload photos' }).click();
+
+    const uploadButton = page.getByRole('button', {
+        name: 'Upload photos',
+        exact: true,
+    });
+
+    const pendingPreviews = page.getByRole('region', {
+        name: 'Selected for upload',
+    });
+
+    const preview = pendingPreviews.getByRole('img', {
+        name: 'Preview of new.png',
+    });
+
+    await expect(preview).toBeVisible();
+
+    const originalPreviewUrl = await preview.getAttribute('src');
+
+    await expect(uploadButton).toBeDisabled();
+
+    await expect(page.getByLabel('Add restaurant photos')).toBeDisabled();
+
+    await expect(
+        pendingPreviews.getByRole('button', {
+            name: 'Remove pending photo new.png',
+        }),
+    ).toBeDisabled();
+
+    await expect(
+        pendingPreviews.getByRole('button', {
+            name: 'Clear selection',
+        }),
+    ).toBeDisabled();
+
+    let galleryRefreshes = 0;
+
+    await page.route('**/admin/restaurants/42/edit', async (route) => {
+        expect(route.request().method()).toBe('GET');
+
+        expect(route.request().headers()['x-inertia-partial-data']).toBe(
+            'restaurant',
+        );
+
+        galleryRefreshes++;
+
+        await respond(route);
+    });
+
+    await page
+        .getByRole('button', {
+            name: 'Refresh gallery',
+            exact: true,
+        })
+        .click();
+
+    await expect(
+        page.getByRole('heading', {
+            name: 'Gallery refreshed',
+            exact: true,
+        }),
+    ).toBeVisible();
+
+    expect(galleryRefreshes).toBe(1);
+    expect(uploads).toBe(1);
+
+    await expect(uploadButton).toBeDisabled();
+
+    await expect(preview).toHaveAttribute('src', originalPreviewUrl!);
+
+    await assertUnsaved();
+
+    await page
+        .getByRole('button', {
+            name: 'I have reviewed the gallery — enable upload',
+            exact: true,
+        })
+        .click();
+
+    await expect(uploadButton).toBeEnabled();
+
+    // Enabling upload must not automatically submit.
+    expect(uploads).toBe(1);
+
+    // Only this explicit action submits another POST.
+    await uploadButton.click();
+
+    await expect.poll(() => uploads).toBe(2);
+
     await expect(
         page
             .getByRole('region', { name: 'Existing restaurant photos' })
@@ -822,3 +910,1722 @@ test('different restaurant identity resets edits and baseline after Inertia navi
             address: 'Saved address',
         });
 });
+
+test('pending photo previews preserve additive selections without changing the saved gallery', async ({
+    page,
+}) => {
+    await mount(page);
+
+    const picker = page.getByLabel('Add restaurant photos', {
+        exact: true,
+    });
+
+    const previews = page.getByRole('region', {
+        name: 'Selected for upload',
+    });
+
+    const gallery = page.getByRole('region', {
+        name: 'Existing restaurant photos',
+    });
+
+    const imageBuffer = Buffer.from(png.split(',')[1], 'base64');
+
+    await expect(gallery.locator('img')).toHaveCount(2);
+
+    await picker.setInputFiles({
+        name: 'front.png',
+        mimeType: 'image/png',
+        buffer: imageBuffer,
+    });
+
+    await expect(previews).toBeVisible();
+
+    await expect(
+        previews.getByRole('img', {
+            name: 'Preview of front.png',
+        }),
+    ).toBeVisible();
+
+    await expect(previews.locator('img')).toHaveCount(1);
+
+    await picker.setInputFiles({
+        name: 'interior.png',
+        mimeType: 'image/png',
+        buffer: imageBuffer,
+    });
+
+    await expect(previews.locator('img')).toHaveCount(2);
+
+    await expect(
+        previews.getByRole('img', {
+            name: 'Preview of front.png',
+        }),
+    ).toBeVisible();
+
+    await expect(
+        previews.getByRole('img', {
+            name: 'Preview of interior.png',
+        }),
+    ).toBeVisible();
+
+    await expect(
+        previews.getByText('Not uploaded yet', {
+            exact: true,
+        }),
+    ).toHaveCount(2);
+
+    await expect(previews.getByText('4 of 5 slots after upload')).toBeVisible();
+
+    await expect(gallery.getByAltText(/^Restaurant photo \d+$/)).toHaveCount(2);
+
+    await expect(
+        page.getByRole('button', {
+            name: 'Upload photos',
+            exact: true,
+        }),
+    ).toBeEnabled();
+});
+
+test('removing a pending photo excludes its file from the upload payload', async ({
+    page,
+}) => {
+    await mount(page);
+
+    const picker = page.getByLabel('Add restaurant photos', {
+        exact: true,
+    });
+
+    const previews = page.getByRole('region', {
+        name: 'Selected for upload',
+    });
+
+    const gallery = page.getByRole('region', {
+        name: 'Existing restaurant photos',
+    });
+
+    const imageBuffer = Buffer.from(png.split(',')[1], 'base64');
+
+    const mutations: string[] = [];
+
+    await page.route('**/admin/restaurants/42/photos**', async (route) => {
+        const method = route.request().method();
+
+        if (method === 'DELETE') {
+            mutations.push(method);
+            await route.abort();
+            return;
+        }
+
+        if (method === 'POST') {
+            mutations.push(method);
+            await route.fulfill({
+                status: 500,
+                body: 'Simulated upload failure',
+            });
+            return;
+        }
+
+        await route.continue();
+    });
+
+    await picker.setInputFiles(
+        ['front.png', 'interior.png', 'food.png'].map((name) => ({
+            name,
+            mimeType: 'image/png',
+            buffer: imageBuffer,
+        })),
+    );
+
+    await expect(previews.locator('img')).toHaveCount(3);
+
+    await previews
+        .getByRole('button', {
+            name: 'Remove pending photo interior.png',
+            exact: true,
+        })
+        .click();
+
+    await expect(previews.locator('img')).toHaveCount(2);
+
+    await expect(
+        previews.getByRole('img', {
+            name: 'Preview of interior.png',
+        }),
+    ).toHaveCount(0);
+
+    await expect(gallery.getByAltText(/^Restaurant photo \d+$/)).toHaveCount(2);
+
+    expect(mutations).toEqual([]);
+
+    const requestPromise = page.waitForRequest(
+        (request) =>
+            request.method() === 'POST' &&
+            new URL(request.url()).pathname === '/admin/restaurants/42/photos',
+    );
+
+    await page
+        .getByRole('button', {
+            name: 'Upload photos',
+            exact: true,
+        })
+        .click();
+
+    const request = await requestPromise;
+    const payload = request.postData() ?? '';
+
+    expect(request.headers()['content-type']).toContain('multipart/form-data');
+
+    expect(payload).toContain('filename="front.png"');
+    expect(payload).toContain('filename="food.png"');
+    expect(payload).not.toContain('filename="interior.png"');
+
+    await expect(
+        page.getByRole('alert').filter({
+            hasText: 'Unable to confirm the upload outcome.',
+        }),
+    ).toBeVisible();
+
+    await expect(
+        page.getByRole('button', {
+            name: 'Refresh gallery',
+            exact: true,
+        }),
+    ).toBeEnabled();
+
+    await expect(
+        page.getByRole('button', {
+            name: 'Upload photos',
+            exact: true,
+        }),
+    ).toBeDisabled();
+
+    await expect(previews.locator('img')).toHaveCount(2);
+
+    await expect(
+        previews.getByText('Upload outcome unconfirmed', {
+            exact: true,
+        }),
+    ).toHaveCount(2);
+
+    expect(mutations).toEqual(['POST']);
+});
+
+test('clearing pending photos revokes preview URLs and preserves the saved gallery', async ({
+    page,
+}) => {
+    await page.addInitScript(() => {
+        const originalRevoke = URL.revokeObjectURL.bind(URL);
+
+        URL.revokeObjectURL = (url: string) => {
+            const revoked = JSON.parse(
+                document.documentElement.dataset.revokedPhotoUrls ?? '[]',
+            ) as string[];
+
+            revoked.push(url);
+
+            document.documentElement.dataset.revokedPhotoUrls =
+                JSON.stringify(revoked);
+
+            originalRevoke(url);
+        };
+    });
+
+    await mount(page);
+
+    const picker = page.getByLabel('Add restaurant photos', {
+        exact: true,
+    });
+
+    const previews = page.getByRole('region', {
+        name: 'Selected for upload',
+    });
+
+    const gallery = page.getByRole('region', {
+        name: 'Existing restaurant photos',
+    });
+
+    const uploadButton = page.getByRole('button', {
+        name: 'Upload photos',
+        exact: true,
+    });
+
+    const imageBuffer = Buffer.from(png.split(',')[1], 'base64');
+
+    await picker.setInputFiles(
+        ['front.png', 'interior.png', 'food.png'].map((name) => ({
+            name,
+            mimeType: 'image/png',
+            buffer: imageBuffer,
+        })),
+    );
+
+    await expect(previews.locator('img')).toHaveCount(3);
+
+    const previewUrls = await previews
+        .locator('img')
+        .evaluateAll((images) =>
+            images.map((image) => image.getAttribute('src')),
+        );
+
+    expect(new Set(previewUrls).size).toBe(3);
+
+    for (const url of previewUrls) {
+        expect(url).toMatch(/^blob:/);
+    }
+
+    await expect(uploadButton).toBeEnabled();
+
+    await previews
+        .getByRole('button', {
+            name: 'Clear selection',
+            exact: true,
+        })
+        .click();
+
+    await expect(previews).toHaveCount(0);
+    await expect(uploadButton).toBeDisabled();
+    await expect(picker).toBeFocused();
+
+    await expect
+        .poll(async () =>
+            page.evaluate(
+                () =>
+                    JSON.parse(
+                        document.documentElement.dataset.revokedPhotoUrls ??
+                            '[]',
+                    ) as string[],
+            ),
+        )
+        .toEqual(expect.arrayContaining(previewUrls));
+
+    await expect(gallery.getByAltText(/^Restaurant photo \d+$/)).toHaveCount(2);
+
+    await picker.setInputFiles({
+        name: 'front.png',
+        mimeType: 'image/png',
+        buffer: imageBuffer,
+    });
+
+    await expect(previews.locator('img')).toHaveCount(1);
+    await expect(uploadButton).toBeEnabled();
+});
+
+test('pending photo validation rejects invalid files and excess capacity without losing valid selections', async ({
+    page,
+}) => {
+    await mount(page);
+
+    const picker = page.getByLabel('Add restaurant photos', {
+        exact: true,
+    });
+
+    const previews = page.getByRole('region', {
+        name: 'Selected for upload',
+    });
+
+    const gallery = page.getByRole('region', {
+        name: 'Existing restaurant photos',
+    });
+
+    const uploadButton = page.getByRole('button', {
+        name: 'Upload photos',
+        exact: true,
+    });
+
+    const imageBuffer = Buffer.from(png.split(',')[1], 'base64');
+
+    const maxPhotoBytes = 5 * 1024 * 1024;
+
+    // Establish one valid pending photo.
+    await picker.setInputFiles({
+        name: 'front.png',
+        mimeType: 'image/png',
+        buffer: imageBuffer,
+    });
+
+    const originalPreview = previews.getByRole('img', {
+        name: 'Preview of front.png',
+        exact: true,
+    });
+
+    await expect(originalPreview).toBeVisible();
+
+    const originalUrl = await originalPreview.getAttribute('src');
+
+    expect(originalUrl).toMatch(/^blob:/);
+
+    async function assertSelectionPreserved() {
+        await expect(previews.locator('img')).toHaveCount(1);
+
+        await expect(originalPreview).toHaveAttribute('src', originalUrl!);
+
+        await expect(
+            gallery.getByAltText(/^Restaurant photo \d+$/),
+        ).toHaveCount(2);
+
+        await expect(uploadButton).toBeEnabled();
+    }
+
+    const invalidFileMessage = page.getByText(
+        'Select JPG, PNG, or WebP images, each no larger than 5 MiB.',
+        { exact: true },
+    );
+
+    // Reject unsupported file types.
+    await picker.setInputFiles({
+        name: 'document.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('Invalid photo'),
+    });
+
+    await expect(invalidFileMessage).toBeVisible();
+    await assertSelectionPreserved();
+
+    // Reject files exceeding the size limit by one byte.
+    await picker.setInputFiles({
+        name: 'oversized.png',
+        mimeType: 'image/png',
+        buffer: Buffer.alloc(maxPhotoBytes + 1),
+    });
+
+    await expect(invalidFileMessage).toBeVisible();
+    await assertSelectionPreserved();
+
+    // Reject empty image files.
+    await picker.setInputFiles({
+        name: 'empty.png',
+        mimeType: 'image/png',
+        buffer: Buffer.alloc(0),
+    });
+
+    await expect(invalidFileMessage).toBeVisible();
+    await assertSelectionPreserved();
+
+    // Reject a batch exceeding the remaining capacity.
+    await picker.setInputFiles(
+        ['extra-1.png', 'extra-2.png', 'extra-3.png'].map((name) => ({
+            name,
+            mimeType: 'image/png',
+            buffer: imageBuffer,
+        })),
+    );
+
+    await expect(
+        page.getByText('You can select up to 2 more photo(s).', {
+            exact: true,
+        }),
+    ).toBeVisible();
+
+    await assertSelectionPreserved();
+
+    // Accept a valid batch reaching the capacity boundary.
+    await picker.setInputFiles(
+        ['interior.png', 'food.png'].map((name) => ({
+            name,
+            mimeType: 'image/png',
+            buffer: imageBuffer,
+        })),
+    );
+
+    await expect(previews.locator('img')).toHaveCount(3);
+
+    await expect(previews.getByText('5 of 5 slots after upload')).toBeVisible();
+
+    await expect(invalidFileMessage).toHaveCount(0);
+
+    await expect(
+        page.getByText('You can select up to 2 more photo(s).', {
+            exact: true,
+        }),
+    ).toHaveCount(0);
+
+    await expect(uploadButton).toBeEnabled();
+});
+
+test('removing pending photos restores keyboard focus to the next appropriate control', async ({
+    page,
+}) => {
+    await mount(page);
+
+    const picker = page.getByLabel('Add restaurant photos', {
+        exact: true,
+    });
+
+    const previews = page.getByRole('region', {
+        name: 'Selected for upload',
+    });
+
+    const gallery = page.getByRole('region', {
+        name: 'Existing restaurant photos',
+    });
+
+    const imageBuffer = Buffer.from(png.split(',')[1], 'base64');
+
+    await picker.setInputFiles(
+        ['front.png', 'interior.png', 'food.png'].map((name) => ({
+            name,
+            mimeType: 'image/png',
+            buffer: imageBuffer,
+        })),
+    );
+
+    await expect(previews.locator('img')).toHaveCount(3);
+
+    const frontRemove = previews.getByRole('button', {
+        name: 'Remove pending photo front.png',
+        exact: true,
+    });
+
+    const interiorRemove = previews.getByRole('button', {
+        name: 'Remove pending photo interior.png',
+        exact: true,
+    });
+
+    const foodRemove = previews.getByRole('button', {
+        name: 'Remove pending photo food.png',
+        exact: true,
+    });
+
+    // Remove the middle photo using the keyboard.
+    await interiorRemove.focus();
+    await expect(interiorRemove).toBeFocused();
+
+    await page.keyboard.press('Enter');
+
+    await expect(previews.locator('img')).toHaveCount(2);
+    await expect(interiorRemove).toHaveCount(0);
+    await expect(foodRemove).toBeFocused();
+
+    // Remove the last photo.
+    await page.keyboard.press('Enter');
+
+    await expect(previews.locator('img')).toHaveCount(1);
+    await expect(foodRemove).toHaveCount(0);
+    await expect(frontRemove).toBeFocused();
+
+    // Remove the only remaining pending photo.
+    await page.keyboard.press('Enter');
+
+    await expect(previews).toHaveCount(0);
+    await expect(picker).toBeFocused();
+
+    await expect(
+        page.getByRole('button', {
+            name: 'Upload photos',
+            exact: true,
+        }),
+    ).toBeDisabled();
+
+    // Existing saved photos must remain unchanged.
+    await expect(gallery.getByAltText(/^Restaurant photo \d+$/)).toHaveCount(2);
+});
+
+test('server photo validation rejection preserves pending previews and unsaved restaurant details', async ({
+    page,
+}) => {
+    const state = await mount(page);
+
+    const picker = page.getByLabel('Add restaurant photos', {
+        exact: true,
+    });
+
+    const previews = page.getByRole('region', {
+        name: 'Selected for upload',
+    });
+
+    const gallery = page.getByRole('region', {
+        name: 'Existing restaurant photos',
+    });
+
+    const uploadButton = page.getByRole('button', {
+        name: 'Upload photos',
+        exact: true,
+    });
+
+    const restaurantName = page.getByLabel('Restaurant name');
+
+    await restaurantName.fill('Unsaved restaurant name');
+
+    const imageBuffer = Buffer.from(png.split(',')[1], 'base64');
+
+    const validationMessage = 'The selected photo could not be accepted.';
+
+    let uploads = 0;
+
+    await page.route('**/admin/restaurants/42/photos', async (route) => {
+        uploads++;
+
+        state.props.errors = {
+            'photos.0': validationMessage,
+        };
+
+        await route.fulfill({
+            json: state,
+            headers: { 'X-Inertia': 'true' },
+        });
+    });
+
+    await picker.setInputFiles(
+        ['front.png', 'interior.png'].map((name) => ({
+            name,
+            mimeType: 'image/png',
+            buffer: imageBuffer,
+        })),
+    );
+
+    await expect(previews.locator('img')).toHaveCount(2);
+
+    const originalUrls = await previews
+        .locator('img')
+        .evaluateAll((images) =>
+            images.map((image) => image.getAttribute('src')),
+        );
+
+    await uploadButton.click();
+
+    await expect(
+        page.getByRole('alert').filter({
+            hasText: validationMessage,
+        }),
+    ).toBeVisible();
+
+    expect(uploads).toBe(1);
+
+    await expect(previews.locator('img')).toHaveCount(2);
+
+    const retainedUrls = await previews
+        .locator('img')
+        .evaluateAll((images) =>
+            images.map((image) => image.getAttribute('src')),
+        );
+
+    expect(retainedUrls).toEqual(originalUrls);
+
+    await expect(gallery.getByAltText(/^Restaurant photo \d+$/)).toHaveCount(2);
+
+    await expect(restaurantName).toHaveValue('Unsaved restaurant name');
+
+    await expect(uploadButton).toBeEnabled();
+
+    await expect(
+        page.getByRole('button', {
+            name: 'Save changes',
+            exact: true,
+        }),
+    ).toBeEnabled();
+
+    // Correct the pending selection.
+    await previews
+        .getByRole('button', {
+            name: 'Remove pending photo front.png',
+            exact: true,
+        })
+        .click();
+
+    await expect(previews.locator('img')).toHaveCount(1);
+
+    await expect(
+        previews.getByRole('img', {
+            name: 'Preview of interior.png',
+            exact: true,
+        }),
+    ).toHaveAttribute('src', originalUrls[1]!);
+
+    await expect(
+        page.getByText(validationMessage, {
+            exact: true,
+        }),
+    ).toHaveCount(0);
+
+    expect(uploads).toBe(1);
+});
+
+test('confirmed photo upload clears pending previews and preserves unsaved restaurant details', async ({
+    page,
+}) => {
+    await page.addInitScript(() => {
+        const originalRevoke = URL.revokeObjectURL.bind(URL);
+
+        URL.revokeObjectURL = (url: string) => {
+            const revoked = JSON.parse(
+                document.documentElement.dataset.revokedPhotoUrls ?? '[]',
+            ) as string[];
+
+            revoked.push(url);
+
+            document.documentElement.dataset.revokedPhotoUrls =
+                JSON.stringify(revoked);
+
+            originalRevoke(url);
+        };
+    });
+
+    const state = await mount(page);
+
+    const picker = page.getByLabel('Add restaurant photos', {
+        exact: true,
+    });
+
+    const previews = page.getByRole('region', {
+        name: 'Selected for upload',
+    });
+
+    const gallery = page.getByRole('region', {
+        name: 'Existing restaurant photos',
+    });
+
+    const uploadButton = page.getByRole('button', {
+        name: 'Upload photos',
+        exact: true,
+    });
+
+    const restaurantName = page.getByLabel('Restaurant name');
+
+    await restaurantName.fill('Unsaved restaurant name');
+
+    const imageBuffer = Buffer.from(png.split(',')[1], 'base64');
+
+    let uploads = 0;
+
+    await page.route('**/admin/restaurants/42/photos', async (route) => {
+        uploads++;
+
+        state.props.restaurant.photos.push(
+            {
+                id: 103,
+                url: png,
+                position: 3,
+                is_cover: false,
+            },
+            {
+                id: 104,
+                url: png,
+                position: 4,
+                is_cover: false,
+            },
+        );
+
+        await route.fulfill({
+            json: state,
+            headers: { 'X-Inertia': 'true' },
+        });
+    });
+
+    await picker.setInputFiles(
+        ['front.png', 'interior.png'].map((name) => ({
+            name,
+            mimeType: 'image/png',
+            buffer: imageBuffer,
+        })),
+    );
+
+    await expect(previews.locator('img')).toHaveCount(2);
+
+    const previewUrls = await previews
+        .locator('img')
+        .evaluateAll((images) =>
+            images.map((image) => image.getAttribute('src')),
+        );
+
+    for (const url of previewUrls) {
+        expect(url).toMatch(/^blob:/);
+    }
+
+    await expect(gallery.getByAltText(/^Restaurant photo \d+$/)).toHaveCount(2);
+
+    await uploadButton.click();
+
+    // Confirm that the server-provided gallery is displayed.
+    await expect(gallery.getByAltText(/^Restaurant photo \d+$/)).toHaveCount(4);
+
+    expect(uploads).toBe(1);
+
+    // Temporary selections must be cleared.
+    await expect(previews).toHaveCount(0);
+    await expect(uploadButton).toBeDisabled();
+    await expect(picker).toHaveValue('');
+
+    // All pending preview URLs must be revoked.
+    await expect
+        .poll(async () =>
+            page.evaluate(
+                () =>
+                    JSON.parse(
+                        document.documentElement.dataset.revokedPhotoUrls ??
+                            '[]',
+                    ) as string[],
+            ),
+        )
+        .toEqual(expect.arrayContaining(previewUrls));
+
+    // Preserve the existing cover.
+    await expect(gallery.getByText('Cover', { exact: true })).toHaveCount(1);
+
+    await expect(
+        gallery.locator('figure').first().getByText('Cover', {
+            exact: true,
+        }),
+    ).toBeVisible();
+
+    // Unsaved restaurant details must remain intact.
+    await expect(restaurantName).toHaveValue('Unsaved restaurant name');
+
+    await expect(
+        page.getByRole('button', {
+            name: 'Save changes',
+            exact: true,
+        }),
+    ).toBeEnabled();
+
+    // The updated capacity permits one more selection.
+    await expect(picker).toBeEnabled();
+
+    await picker.setInputFiles({
+        name: 'food.png',
+        mimeType: 'image/png',
+        buffer: imageBuffer,
+    });
+
+    await expect(previews.locator('img')).toHaveCount(1);
+
+    await expect(previews.getByText('5 of 5 slots after upload')).toBeVisible();
+
+    await expect(uploadButton).toBeEnabled();
+});
+
+for (const theme of ['light', 'dark'] as const) {
+    for (const width of [
+        320, 390, 640, 767, 768, 1023, 1024, 1279, 1280, 1440, 1920,
+    ]) {
+        test(`pending photo previews fit ${width}px in ${theme} mode`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({
+                width,
+                height: 900,
+            });
+
+            await page.emulateMedia({
+                colorScheme: theme,
+            });
+
+            await mount(page);
+
+            await page.evaluate((selectedTheme) => {
+                document.documentElement.classList.toggle(
+                    'dark',
+                    selectedTheme === 'dark',
+                );
+            }, theme);
+
+            const picker = page.getByLabel('Add restaurant photos', {
+                exact: true,
+            });
+
+            const previews = page.getByRole('region', {
+                name: 'Selected for upload',
+            });
+
+            const gallery = page.getByRole('region', {
+                name: 'Existing restaurant photos',
+            });
+
+            const imageBuffer = Buffer.from(png.split(',')[1], 'base64');
+
+            await picker.setInputFiles(
+                [
+                    'restaurant-front-with-a-very-long-filename.png',
+                    'restaurant-interior.png',
+                    'restaurant-food.png',
+                ].map((name) => ({
+                    name,
+                    mimeType: 'image/png',
+                    buffer: imageBuffer,
+                })),
+            );
+
+            await expect(previews).toBeVisible();
+
+            await expect(previews.locator('img')).toHaveCount(3);
+
+            await expect(
+                previews.getByText('Not uploaded yet', {
+                    exact: true,
+                }),
+            ).toHaveCount(3);
+
+            await expect(
+                previews.getByText('5 of 5 slots after upload'),
+            ).toBeVisible();
+
+            await expect(
+                gallery.getByAltText(/^Restaurant photo \d+$/),
+            ).toHaveCount(2);
+
+            // Confirm the requested theme is active.
+            const isDark = await page.evaluate(() =>
+                document.documentElement.classList.contains('dark'),
+            );
+
+            expect(isDark).toBe(theme === 'dark');
+
+            // No document-level horizontal overflow.
+            await expect
+                .poll(async () =>
+                    page.evaluate(
+                        () =>
+                            document.documentElement.scrollWidth -
+                            document.documentElement.clientWidth,
+                    ),
+                )
+                .toBeLessThanOrEqual(1);
+
+            // Preview cards must remain inside their region.
+            const regionBox = await previews.boundingBox();
+
+            expect(regionBox).not.toBeNull();
+
+            const cards = previews.locator('figure');
+
+            await expect(cards).toHaveCount(3);
+
+            for (const card of await cards.all()) {
+                const cardBox = await card.boundingBox();
+
+                expect(cardBox).not.toBeNull();
+
+                expect(cardBox!.x).toBeGreaterThanOrEqual(regionBox!.x - 1);
+
+                expect(cardBox!.x + cardBox!.width).toBeLessThanOrEqual(
+                    regionBox!.x + regionBox!.width + 1,
+                );
+            }
+
+            // Preserve accessible removal touch targets.
+            const removeButtons = previews.getByRole('button', {
+                name: /^Remove pending photo /,
+            });
+
+            await expect(removeButtons).toHaveCount(3);
+
+            for (const button of await removeButtons.all()) {
+                const box = await button.boundingBox();
+
+                expect(box).not.toBeNull();
+                expect(box!.width).toBeGreaterThanOrEqual(44);
+                expect(box!.height).toBeGreaterThanOrEqual(44);
+            }
+
+            await expect(
+                previews.getByRole('button', {
+                    name: 'Clear selection',
+                    exact: true,
+                }),
+            ).toBeEnabled();
+
+            await expect(
+                page.getByRole('button', {
+                    name: 'Upload photos',
+                    exact: true,
+                }),
+            ).toBeEnabled();
+        });
+    }
+}
+
+test('photo validation errors are accessible and clear after correcting the selection', async ({
+    page,
+}) => {
+    await mount(page);
+
+    const picker = page.getByLabel('Add restaurant photos', { exact: true });
+
+    const previews = page.getByRole('region', {
+        name: 'Selected for upload',
+    });
+
+    const errorMessage =
+        'Select JPG, PNG, or WebP images, each no larger than 5 MiB.';
+
+    // Initial state: instructions without validation errors.
+    await expect(picker).toHaveAttribute('aria-invalid', 'false');
+
+    await expect(picker).toHaveAccessibleDescription(/Maximum 5 MiB each/);
+
+    // Select an unsupported file.
+    await picker.setInputFiles({
+        name: 'document.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('Invalid photo'),
+    });
+
+    await expect(
+        page.getByRole('alert').filter({
+            hasText: errorMessage,
+        }),
+    ).toBeVisible();
+
+    // The picker exposes its invalid state.
+    await expect(picker).toHaveAttribute('aria-invalid', 'true');
+
+    // Instructions and errors are both accessible.
+    await expect(picker).toHaveAccessibleDescription(/Maximum 5 MiB each/);
+
+    await expect(picker).toHaveAccessibleDescription(
+        /Select JPG, PNG, or WebP images, each no larger than 5 MiB/,
+    );
+
+    await expect(previews).toHaveCount(0);
+
+    // Correct the invalid selection.
+    await picker.setInputFiles({
+        name: 'front.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(png.split(',')[1], 'base64'),
+    });
+
+    await expect(previews.locator('img')).toHaveCount(1);
+
+    // The invalid state and error description are cleared.
+    await expect(picker).toHaveAttribute('aria-invalid', 'false');
+
+    await expect(picker).not.toHaveAccessibleDescription(
+        /Select JPG, PNG, or WebP images, each no larger than 5 MiB/,
+    );
+
+    // Original instructions must remain accessible.
+    await expect(picker).toHaveAccessibleDescription(/Maximum 5 MiB each/);
+
+    await expect(
+        page.getByText(errorMessage, {
+            exact: true,
+        }),
+    ).toHaveCount(0);
+});
+
+test('photo picker remains reachable through sequential keyboard navigation', async ({
+    page,
+}) => {
+    await mount(page);
+
+    const picker = page.getByLabel('Add restaurant photos', {
+        exact: true,
+    });
+
+    const heading = page.getByRole('heading', {
+        name: 'Add more restaurant photos',
+        exact: true,
+    });
+
+    await expect(picker).toBeEnabled();
+
+    await expect(heading).toHaveAttribute('tabindex', '-1');
+
+    // Verify the native input remains in the Tab order.
+    expect(
+        await picker.evaluate((element: HTMLInputElement) => element.tabIndex),
+    ).toBe(0);
+
+    // Establish a starting point before the file picker.
+    await heading.focus();
+    await expect(heading).toBeFocused();
+
+    // Navigate using the actual keyboard.
+    await page.keyboard.press('Tab');
+
+    await expect(picker).toBeFocused();
+});
+
+test('removing the final pending photo focuses the upload heading when the picker is disabled', async ({
+    page,
+}) => {
+    await mount(page);
+
+    const picker = page.getByLabel('Add restaurant photos', {
+        exact: true,
+    });
+
+    const heading = page.getByRole('heading', {
+        name: 'Add more restaurant photos',
+        exact: true,
+    });
+
+    const previews = page.getByRole('region', {
+        name: 'Selected for upload',
+    });
+
+    await picker.setInputFiles({
+        name: 'front.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(png.split(',')[1], 'base64'),
+    });
+
+    await expect(previews.locator('img')).toHaveCount(1);
+
+    // Simulate an unavailable file picker.
+    await picker.evaluate((element: HTMLInputElement) => {
+        element.disabled = true;
+    });
+
+    await expect(picker).toBeDisabled();
+
+    const removeButton = previews.getByRole('button', {
+        name: 'Remove pending photo front.png',
+        exact: true,
+    });
+
+    await removeButton.focus();
+    await expect(removeButton).toBeFocused();
+
+    await page.keyboard.press('Enter');
+
+    await expect(previews).toHaveCount(0);
+
+    // The disabled picker cannot receive focus.
+    // The upload heading must receive it instead.
+    await expect(heading).toBeFocused();
+
+    await expect(
+        page.getByRole('button', {
+            name: 'Upload photos',
+            exact: true,
+        }),
+    ).toBeDisabled();
+});
+
+test('removing one pending photo revokes only its own preview URL', async ({
+    page,
+}) => {
+    await page.addInitScript(() => {
+        const originalRevoke = URL.revokeObjectURL.bind(URL);
+
+        URL.revokeObjectURL = (url: string) => {
+            const revoked = JSON.parse(
+                document.documentElement.dataset.revokedPhotoUrls ?? '[]',
+            ) as string[];
+
+            revoked.push(url);
+
+            document.documentElement.dataset.revokedPhotoUrls =
+                JSON.stringify(revoked);
+
+            originalRevoke(url);
+        };
+    });
+
+    await mount(page);
+
+    const picker = page.getByLabel('Add restaurant photos', {
+        exact: true,
+    });
+
+    const previews = page.getByRole('region', {
+        name: 'Selected for upload',
+    });
+
+    const imageBuffer = Buffer.from(png.split(',')[1], 'base64');
+
+    await picker.setInputFiles(
+        ['front.png', 'interior.png', 'food.png'].map((name) => ({
+            name,
+            mimeType: 'image/png',
+            buffer: imageBuffer,
+        })),
+    );
+
+    await expect(previews.locator('img')).toHaveCount(3);
+
+    const front = previews.getByRole('img', {
+        name: 'Preview of front.png',
+        exact: true,
+    });
+
+    const interior = previews.getByRole('img', {
+        name: 'Preview of interior.png',
+        exact: true,
+    });
+
+    const food = previews.getByRole('img', {
+        name: 'Preview of food.png',
+        exact: true,
+    });
+
+    const frontUrl = await front.getAttribute('src');
+    const interiorUrl = await interior.getAttribute('src');
+    const foodUrl = await food.getAttribute('src');
+
+    for (const url of [frontUrl, interiorUrl, foodUrl]) {
+        expect(url).toMatch(/^blob:/);
+    }
+
+    expect(new Set([frontUrl, interiorUrl, foodUrl]).size).toBe(3);
+
+    await previews
+        .getByRole('button', {
+            name: 'Remove pending photo interior.png',
+            exact: true,
+        })
+        .click();
+
+    await expect(previews.locator('img')).toHaveCount(2);
+    await expect(interior).toHaveCount(0);
+
+    const readRevokedUrls = () =>
+        page.evaluate(
+            () =>
+                JSON.parse(
+                    document.documentElement.dataset.revokedPhotoUrls ?? '[]',
+                ) as string[],
+        );
+
+    await expect.poll(readRevokedUrls).toContain(interiorUrl);
+
+    const revokedUrls = await readRevokedUrls();
+
+    expect(revokedUrls).not.toContain(frontUrl);
+    expect(revokedUrls).not.toContain(foodUrl);
+
+    await expect(front).toHaveAttribute('src', frontUrl!);
+    await expect(food).toHaveAttribute('src', foodUrl!);
+
+    // Remaining previews must still contain decoded images.
+    await expect
+        .poll(() =>
+            front.evaluate((image: HTMLImageElement) => image.naturalWidth),
+        )
+        .toBeGreaterThan(0);
+
+    await expect
+        .poll(() =>
+            food.evaluate((image: HTMLImageElement) => image.naturalWidth),
+        )
+        .toBeGreaterThan(0);
+
+    // Release the remaining URLs.
+    await previews
+        .getByRole('button', {
+            name: 'Clear selection',
+            exact: true,
+        })
+        .click();
+
+    await expect(previews).toHaveCount(0);
+
+    await expect
+        .poll(readRevokedUrls)
+        .toEqual(expect.arrayContaining([frontUrl, interiorUrl, foodUrl]));
+
+    // Each preview URL should be revoked exactly once.
+    const finalRevokedUrls = await readRevokedUrls();
+
+    for (const url of [frontUrl, interiorUrl, foodUrl]) {
+        expect(
+            finalRevokedUrls.filter((revokedUrl) => revokedUrl === url),
+        ).toHaveLength(1);
+    }
+});
+
+test('leaving the restaurant editor revokes all remaining pending preview URLs', async ({
+    page,
+}) => {
+    await page.addInitScript(() => {
+        const originalRevoke = URL.revokeObjectURL.bind(URL);
+
+        URL.revokeObjectURL = (url: string) => {
+            const revoked = JSON.parse(
+                document.documentElement.dataset.revokedPhotoUrls ?? '[]',
+            ) as string[];
+
+            revoked.push(url);
+
+            document.documentElement.dataset.revokedPhotoUrls =
+                JSON.stringify(revoked);
+
+            originalRevoke(url);
+        };
+    });
+
+    const state = await mount(page);
+
+    const picker = page.getByLabel('Add restaurant photos', {
+        exact: true,
+    });
+
+    const previews = page.getByRole('region', {
+        name: 'Selected for upload',
+    });
+
+    const imageBuffer = Buffer.from(png.split(',')[1], 'base64');
+
+    await picker.setInputFiles(
+        ['front.png', 'interior.png', 'food.png'].map((name) => ({
+            name,
+            mimeType: 'image/png',
+            buffer: imageBuffer,
+        })),
+    );
+
+    await expect(previews.locator('img')).toHaveCount(3);
+
+    const previewUrls = await previews
+        .locator('img')
+        .evaluateAll((images) =>
+            images.map((image) => image.getAttribute('src')),
+        );
+
+    expect(new Set(previewUrls).size).toBe(3);
+
+    for (const url of previewUrls) {
+        expect(url).toMatch(/^blob:/);
+    }
+
+    // Mark the current document to detect a full reload.
+    await page.evaluate(() => {
+        document.documentElement.dataset.photoCleanupDocument = 'original';
+    });
+
+    let directoryVisits = 0;
+
+    await page.route('**/admin/restaurants', async (route) => {
+        directoryVisits++;
+
+        expect(route.request().method()).toBe('GET');
+
+        expect(route.request().headers()['x-inertia']).toBe('true');
+
+        await route.fulfill({
+            json: {
+                ...state,
+                component: 'admin/restaurants/index',
+                url: '/admin/restaurants',
+                props: {
+                    auth: state.props.auth,
+                    name: state.props.name,
+                    errors: {},
+                    restaurants: {
+                        data: [],
+                        total: 0,
+                        current_page: 1,
+                        last_page: 1,
+                        per_page: 15,
+                        from: null,
+                        to: null,
+                        prev_page_url: null,
+                        next_page_url: null,
+                    },
+                    filters: {
+                        search: '',
+                        status: null,
+                    },
+                    stats: {
+                        totalRestaurants: 0,
+                        draftRestaurants: 0,
+                        publishedRestaurants: 0,
+                        archivedRestaurants: 0,
+                    },
+                },
+            },
+            headers: { 'X-Inertia': 'true' },
+        });
+    });
+
+    await page
+        .getByRole('link', {
+            name: 'Back to restaurants',
+            exact: true,
+        })
+        .click();
+
+    await expect(page).toHaveURL(/\/admin\/restaurants$/);
+
+    await expect(
+        page.getByRole('heading', {
+            name: 'Edit restaurant draft',
+            exact: true,
+        }),
+    ).toHaveCount(0);
+
+    await expect(previews).toHaveCount(0);
+    await expect(picker).toHaveCount(0);
+
+    expect(directoryVisits).toBe(1);
+
+    // Confirm this was client-side navigation.
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-photo-cleanup-document',
+        'original',
+    );
+
+    const readRevokedUrls = () =>
+        page.evaluate(
+            () =>
+                JSON.parse(
+                    document.documentElement.dataset.revokedPhotoUrls ?? '[]',
+                ) as string[],
+        );
+
+    // Component unmount must release all pending URLs.
+    await expect
+        .poll(readRevokedUrls)
+        .toEqual(expect.arrayContaining(previewUrls));
+
+    const revokedUrls = await readRevokedUrls();
+
+    for (const url of previewUrls) {
+        expect(
+            revokedUrls.filter((revokedUrl) => revokedUrl === url),
+        ).toHaveLength(1);
+    }
+});
+
+for (const failure of ['network', 'http'] as const) {
+    test(`${failure} failure after simulated photo commit requires gallery review without automatic retry`, async ({
+        page,
+    }) => {
+        const state = await mount(page);
+
+        const picker = page.getByLabel('Add restaurant photos', {
+            exact: true,
+        });
+
+        const gallery = page.getByRole('region', {
+            name: 'Existing restaurant photos',
+        });
+
+        const previews = page.getByRole('region', {
+            name: 'Selected for upload',
+        });
+
+        const uploadButton = page.getByRole('button', {
+            name: 'Upload photos',
+            exact: true,
+        });
+
+        const refreshButton = page.getByRole('button', {
+            name: 'Refresh gallery',
+            exact: true,
+        });
+
+        const enableUploadButton = page.getByRole('button', {
+            name: 'I have reviewed the gallery — enable upload',
+            exact: true,
+        });
+
+        const discardButton = page.getByRole('button', {
+            name: 'Discard pending selection',
+            exact: true,
+        });
+
+        const restaurantName = page.getByLabel('Restaurant name');
+
+        await restaurantName.fill('Unsaved after uncertain upload');
+
+        let uploads = 0;
+        let refreshes = 0;
+        let coverChanges = 0;
+
+        // Simulate a successful server mutation followed
+        // by a failed network or HTTP response.
+        await page.route('**/admin/restaurants/42/photos', async (route) => {
+            expect(route.request().method()).toBe('POST');
+
+            uploads++;
+
+            state.props.restaurant.photos.push({
+                id: 103,
+                url: png,
+                position: 3,
+                is_cover: false,
+            });
+
+            if (failure === 'network') {
+                await route.abort('failed');
+            } else {
+                await route.fulfill({
+                    status: 500,
+                    body: 'Simulated server failure after commit',
+                });
+            }
+        });
+
+        // Simulate a failed first reconciliation,
+        // followed by successful gallery refreshes.
+        await page.route('**/admin/restaurants/42/edit', async (route) => {
+            expect(route.request().method()).toBe('GET');
+
+            expect(route.request().headers()['x-inertia-partial-data']).toBe(
+                'restaurant',
+            );
+
+            refreshes++;
+
+            if (refreshes === 1) {
+                if (failure === 'network') {
+                    await route.abort('failed');
+                } else {
+                    await route.fulfill({
+                        status: 500,
+                        body: 'Simulated gallery refresh failure',
+                    });
+                }
+
+                return;
+            }
+
+            await route.fulfill({
+                json: state,
+                headers: {
+                    'X-Inertia': 'true',
+                },
+            });
+        });
+
+        // Change the cover without changing the number
+        // of saved photos.
+        await page.route(
+            '**/admin/restaurants/42/photos/102/cover',
+            async (route) => {
+                expect(route.request().method()).toBe('PATCH');
+
+                coverChanges++;
+
+                for (const photo of state.props.restaurant.photos) {
+                    photo.is_cover = photo.id === 102;
+                }
+
+                await route.fulfill({
+                    json: state,
+                    headers: {
+                        'X-Inertia': 'true',
+                    },
+                });
+            },
+        );
+
+        // Establish the initial saved gallery.
+        await expect(
+            gallery.getByAltText(/^Restaurant photo \d+$/),
+        ).toHaveCount(2);
+
+        await picker.setInputFiles({
+            name: 'restaurant-front.png',
+            mimeType: 'image/png',
+            buffer: Buffer.from(png.split(',')[1], 'base64'),
+        });
+
+        const preview = previews.getByRole('img', {
+            name: 'Preview of restaurant-front.png',
+            exact: true,
+        });
+
+        await expect(preview).toBeVisible();
+
+        const previewUrl = await preview.getAttribute('src');
+
+        expect(previewUrl).toMatch(/^blob:/);
+
+        // Submit the original upload.
+        await uploadButton.click();
+
+        await expect(
+            page.getByRole('alert').filter({
+                hasText:
+                    failure === 'network'
+                        ? 'Connection interrupted.'
+                        : 'Unable to confirm the upload outcome.',
+            }),
+        ).toBeVisible();
+
+        expect(uploads).toBe(1);
+
+        // The browser has not received the updated gallery.
+        await expect(
+            gallery.getByAltText(/^Restaurant photo \d+$/),
+        ).toHaveCount(2);
+
+        await expect(uploadButton).toBeDisabled();
+        await expect(picker).toBeDisabled();
+
+        await expect(preview).toHaveAttribute('src', previewUrl!);
+
+        await expect(
+            previews.getByText('Upload outcome unconfirmed', {
+                exact: true,
+            }),
+        ).toBeVisible();
+
+        // First reconciliation attempt fails.
+        await refreshButton.click();
+
+        await expect(
+            page.getByRole('alert').filter({
+                hasText: 'Unable to refresh the restaurant gallery.',
+            }),
+        ).toBeVisible();
+
+        expect(refreshes).toBe(1);
+        expect(uploads).toBe(1);
+
+        // Failed reconciliation must not authorize retry.
+        await expect(uploadButton).toBeDisabled();
+        await expect(picker).toBeDisabled();
+        await expect(refreshButton).toBeEnabled();
+        await expect(enableUploadButton).toHaveCount(0);
+
+        await expect(
+            gallery.getByAltText(/^Restaurant photo \d+$/),
+        ).toHaveCount(2);
+
+        await expect(preview).toHaveAttribute('src', previewUrl!);
+
+        await expect(restaurantName).toHaveValue(
+            'Unsaved after uncertain upload',
+        );
+
+        // Second reconciliation succeeds.
+        await refreshButton.click();
+
+        await expect(
+            page.getByRole('heading', {
+                name: 'Gallery refreshed',
+                exact: true,
+            }),
+        ).toBeVisible();
+
+        expect(refreshes).toBe(2);
+
+        await expect(
+            gallery.getByAltText(/^Restaurant photo \d+$/),
+        ).toHaveCount(3);
+
+        expect(uploads).toBe(1);
+
+        await expect(uploadButton).toBeDisabled();
+
+        await expect(
+            page.getByText('The original upload outcome remains unconfirmed.', {
+                exact: false,
+            }),
+        ).toBeVisible();
+
+        await expect(
+            page.getByText(
+                'Retrying may create duplicate photos if the original upload succeeded.',
+                { exact: true },
+            ),
+        ).toBeVisible();
+
+        await expect(preview).toHaveAttribute('src', previewUrl!);
+
+        // Explicitly authorize a retry without submitting.
+        await enableUploadButton.click();
+
+        await expect(uploadButton).toBeEnabled();
+
+        expect(uploads).toBe(1);
+
+        // Retry approval does not resolve uncertainty.
+        await expect(
+            previews.getByText('Upload outcome unconfirmed', {
+                exact: true,
+            }),
+        ).toBeVisible();
+
+        // The authorized pending selection remains protected.
+        await expect(picker).toBeDisabled();
+
+        await expect(
+            previews.getByRole('button', {
+                name: 'Remove pending photo restaurant-front.png',
+                exact: true,
+            }),
+        ).toBeDisabled();
+
+        await expect(
+            previews.getByRole('button', {
+                name: 'Clear selection',
+                exact: true,
+            }),
+        ).toBeDisabled();
+
+        // Change the saved gallery after retry authorization.
+        await gallery
+            .getByRole('button', {
+                name: 'Set photo 2 as cover',
+                exact: true,
+            })
+            .click();
+
+        await expect.poll(() => coverChanges).toBe(1);
+
+        // The gallery signature changes even though
+        // the saved photo count remains the same.
+        await expect(
+            gallery.getByAltText(/^Restaurant photo \d+$/),
+        ).toHaveCount(3);
+
+        await expect(
+            page.getByRole('alert').filter({
+                hasText: 'The saved gallery has changed.',
+            }),
+        ).toBeVisible();
+
+        // Stale retry authorization must be invalidated.
+        await expect(uploadButton).toBeDisabled();
+        await expect(picker).toBeDisabled();
+        await expect(refreshButton).toBeEnabled();
+        await expect(enableUploadButton).toHaveCount(0);
+
+        expect(uploads).toBe(1);
+
+        await expect(preview).toHaveAttribute('src', previewUrl!);
+
+        await expect(restaurantName).toHaveValue(
+            'Unsaved after uncertain upload',
+        );
+
+        // Refresh again after the saved gallery changes.
+        await refreshButton.click();
+
+        await expect(
+            page.getByRole('heading', {
+                name: 'Gallery refreshed',
+                exact: true,
+            }),
+        ).toBeVisible();
+
+        expect(refreshes).toBe(3);
+
+        await expect(uploadButton).toBeDisabled();
+
+        await expect(discardButton).toBeEnabled();
+
+        // Discard affects only the local pending selection.
+        await discardButton.click();
+
+        await expect(previews).toHaveCount(0);
+
+        await expect(
+            page.getByRole('heading', {
+                name: 'Gallery refreshed',
+                exact: true,
+            }),
+        ).toHaveCount(0);
+
+        await expect(
+            gallery.getByAltText(/^Restaurant photo \d+$/),
+        ).toHaveCount(3);
+
+        await expect(uploadButton).toBeDisabled();
+        await expect(picker).toBeEnabled();
+
+        await expect(restaurantName).toHaveValue(
+            'Unsaved after uncertain upload',
+        );
+
+        // No automatic retry or additional upload occurred.
+        expect(uploads).toBe(1);
+        expect(refreshes).toBe(3);
+        expect(coverChanges).toBe(1);
+    });
+}
