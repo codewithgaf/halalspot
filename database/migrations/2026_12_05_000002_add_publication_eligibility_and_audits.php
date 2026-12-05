@@ -43,7 +43,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (DB::table('place_geographic_verifications')->exists() || DB::table('place_lifecycle_audits')->exists()) {
+        if (DB::table('place_geographic_verifications')->exists() || DB::table('place_lifecycle_audits')->exists()
+            || DB::table('places')->whereNotNull('locality_code')->orWhereNotNull('trust_scope_fingerprint')->orWhere('lifecycle_revision', '>', 0)->exists()) {
             throw new RuntimeException('Refusing to remove populated geographic verification or lifecycle history.');
         }
         Schema::dropIfExists('place_lifecycle_audits');
