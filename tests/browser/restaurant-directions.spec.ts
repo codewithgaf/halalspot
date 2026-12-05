@@ -14,8 +14,12 @@ const syntheticRoute = {
 
 // Only the disposable browser receives these fixtures. No application provider
 // or geographic proof is activated by this presentation-level test.
-async function openSyntheticDirections(page: Page) {
+async function openSyntheticDirections(page: Page, tilesAvailable = true) {
     await page.route('**/synthetic-tiles/**', async (route) => {
+        if (!tilesAvailable) {
+            await route.abort('failed');
+            return;
+        }
         await route.fulfill({
             contentType: 'image/png',
             body: Buffer.from(
@@ -219,4 +223,26 @@ test('denied location and malformed or failed routing retain manual fallback and
     await expect(
         page.getByText('Verified Certification', { exact: true }),
     ).toBeVisible();
+});
+
+test('synthetic tile failure keeps the destination and restaurant information available', async ({
+    page,
+}) => {
+    await openSyntheticDirections(page, false);
+    await expect(
+        page.getByText('The map could not be loaded.', { exact: false }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('region', { name: /Restaurant location map/ }),
+    ).toHaveAttribute('aria-busy', 'false');
+    await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1);
+    await expect(
+        page.getByText('Verified Certification', { exact: true }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('button', {
+            name: 'Get driving directions',
+            exact: true,
+        }),
+    ).toBeEnabled();
 });

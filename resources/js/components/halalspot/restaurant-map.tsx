@@ -26,6 +26,7 @@ export function RestaurantMap({
 }) {
     const element = useRef<HTMLDivElement>(null);
     const [failed, setFailed] = useState(false);
+    const [loading, setLoading] = useState(Boolean(presentation));
     const tileUrl = presentation?.tileUrl;
     const attribution = presentation?.attribution;
     useEffect(() => {
@@ -45,6 +46,7 @@ export function RestaurantMap({
             .then((L) => {
                 if (disposed || !element.current) return;
                 setFailed(false);
+                setLoading(true);
                 map = L.map(element.current, {
                     scrollWheelZoom: false,
                 }).setView([lat, lon], 15);
@@ -53,7 +55,13 @@ export function RestaurantMap({
                     maxZoom: 19,
                 });
                 tiles.on('tileerror', () => {
-                    if (!disposed) setFailed(true);
+                    if (!disposed) {
+                        setFailed(true);
+                        setLoading(false);
+                    }
+                });
+                tiles.on('load', () => {
+                    if (!disposed) setLoading(false);
                 });
                 tiles.addTo(map);
                 const icon = L.divIcon({
@@ -80,7 +88,10 @@ export function RestaurantMap({
                 }
             })
             .catch(() => {
-                if (!disposed) setFailed(true);
+                if (!disposed) {
+                    setFailed(true);
+                    setLoading(false);
+                }
             });
         return () => {
             disposed = true;
@@ -96,6 +107,11 @@ export function RestaurantMap({
         );
     return (
         <div className="space-y-2">
+            {loading && !failed && (
+                <p role="status" className="text-sm text-muted-foreground">
+                    Loading restaurant map…
+                </p>
+            )}
             {failed && (
                 <p role="status" className="text-sm text-muted-foreground">
                     The map could not be loaded. The restaurant address and
@@ -106,6 +122,7 @@ export function RestaurantMap({
                 ref={element}
                 role="region"
                 aria-label={`Restaurant location map: ${name}`}
+                aria-busy={loading}
                 tabIndex={0}
                 className="relative z-0 h-72 w-full rounded-xl border sm:h-96"
             />
