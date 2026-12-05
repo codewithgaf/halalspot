@@ -245,3 +245,45 @@ test('tile outage retains manual coordinates unsaved details and keyboard fallba
         await expect(lng).toHaveValue('0');
     }
 });
+
+test('tile recovery after a user zoom preserves unsaved details and manual coordinates', async ({
+    page,
+}) => {
+    await tiles(page, false);
+    await signIn(page);
+    await openCreate(page);
+    const failure = page.getByText('The map could not be loaded.', {
+        exact: false,
+    });
+    await expect(failure).toBeVisible();
+    await page.getByLabel('Restaurant name').fill('Unsaved recovering draft');
+    const lat = page.getByLabel('Latitude', { exact: true });
+    const lng = page.getByLabel('Longitude', { exact: true });
+    await lat.fill('8.228');
+    await lng.fill('124.245');
+    await page.unroute('**/synthetic-picker-tiles/**');
+    await fixtureTiles(page, '**/synthetic-picker-tiles/**', true);
+    const loaded = page.waitForResponse(
+        (response) =>
+            response.url().includes('/synthetic-picker-tiles/') &&
+            response.ok(),
+    );
+    await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+    await loaded;
+    await expect(failure).toBeHidden();
+    await expect(
+        page.getByRole('region', {
+            name: 'Restaurant location picker',
+            exact: true,
+        }),
+    ).toHaveAttribute('aria-busy', 'false');
+    await expect(
+        page.getByText('Loading restaurant map…', { exact: true }),
+    ).toBeHidden();
+    await expect(page.getByLabel('Restaurant name')).toHaveValue(
+        'Unsaved recovering draft',
+    );
+    await expect(lat).toHaveValue('8.228');
+    await expect(lng).toHaveValue('124.245');
+    await expect(page.locator('.leaflet-marker-icon')).toHaveCount(1);
+});

@@ -149,6 +149,12 @@ export function RestaurantMap(props: Props) {
                     keepBuffer: 0,
                 });
                 let tileFailed = false;
+                // A new user-driven pan/zoom starts a new batch; do not retry
+                // failed tiles automatically or keep a previous batch's error.
+                tiles.on('loading', () => {
+                    tileFailed = false;
+                    if (!disposed) setPhase('loading');
+                });
                 tiles.on('tileerror', () => {
                     tileFailed = true;
                     if (!disposed) setPhase('failed');
