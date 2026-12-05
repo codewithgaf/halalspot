@@ -77,6 +77,12 @@ class Place extends Model
             ->orderBy('position');
     }
 
+    /** @return HasMany<RestaurantHalalEvidence, $this> */
+    public function halalEvidence(): HasMany
+    {
+        return $this->hasMany(RestaurantHalalEvidence::class);
+    }
+
     /** @return HasOne<RestaurantDetail, $this> */
     public function restaurantDetail(): HasOne
     {

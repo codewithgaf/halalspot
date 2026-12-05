@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreRestaurantDraftRequest;
 use App\Http\Requests\Admin\UpdateRestaurantDraftRequest;
 use App\Models\Place;
+use App\Services\Halal\RestaurantEvidenceWorkflow;
 use App\Services\RestaurantClassification;
 use App\Services\RestaurantPhotoStorage;
 use App\Support\PhilippineLocalityDirectory;
@@ -149,7 +150,7 @@ class RestaurantDraftController extends Controller
     {
         $validated = $request->validated();
 
-        DB::transaction(function () use ($place, $validated): void {
+        DB::transaction(function () use ($place, $validated, $request): void {
             // Reload and lock the current database record.
             $draft = Place::query()
                 ->restaurants()
@@ -189,6 +190,7 @@ class RestaurantDraftController extends Controller
             }
 
             $draft->save();
+            app(RestaurantEvidenceWorkflow::class)->invalidateChangedScope($draft, $request->user());
             app(RestaurantClassification::class)->apply($draft, $validated);
         });
 

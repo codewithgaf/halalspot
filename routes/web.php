@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\HalalIssuerController;
 use App\Http\Controllers\Admin\PlacePhotoController;
 use App\Http\Controllers\Admin\RestaurantDirectoryController;
 use App\Http\Controllers\Admin\RestaurantDraftController;
+use App\Http\Controllers\Admin\RestaurantEvidenceController;
 use App\Http\Controllers\Admin\RestaurantPhotoController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\DashboardController;
@@ -82,6 +84,11 @@ Route::middleware([
         Route::get('/', [AdminDashboardController::class, 'index'])
             ->name('dashboard');
 
+        Route::get('/halal-issuers', [HalalIssuerController::class, 'index'])->name('halal-issuers.index');
+        Route::post('/halal-issuers', [HalalIssuerController::class, 'store'])->middleware('throttle:10,1')->name('halal-issuers.store');
+        Route::patch('/halal-issuers/{issuer}', [HalalIssuerController::class, 'update'])
+            ->whereNumber('issuer')->middleware('throttle:20,1')->name('halal-issuers.update');
+
         // Shared private place photo retrieval.
         Route::get('/places/{place}/photos/{photo}', [PlacePhotoController::class, 'show'])
             ->whereNumber('place')
@@ -98,6 +105,19 @@ Route::middleware([
             // GET /admin/restaurants/create
             Route::get('/create', [RestaurantDraftController::class, 'create'])
                 ->name('create');
+
+            Route::get('/{place}/evidence', [RestaurantEvidenceController::class, 'index'])
+                ->whereNumber('place')->name('evidence.index');
+
+            Route::post('/{place}/evidence', [RestaurantEvidenceController::class, 'store'])
+                ->whereNumber('place')->middleware('throttle:10,1')->name('evidence.store');
+
+            Route::post('/{place}/evidence/{evidence}/decisions', [RestaurantEvidenceController::class, 'decide'])
+                ->whereNumber('place')->whereNumber('evidence')
+                ->middleware('throttle:20,1')->name('evidence.decide');
+
+            Route::get('/{place}/evidence/{evidence}/document', [RestaurantEvidenceController::class, 'document'])
+                ->whereNumber('place')->whereNumber('evidence')->name('evidence.document');
 
             // GET /admin/restaurants/{place}/edit
             Route::get('/{place}/edit', [RestaurantDraftController::class, 'edit'])

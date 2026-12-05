@@ -26,6 +26,7 @@ class RolePermissionSeeder extends Seeder
             'places.publish',
             'roles.manage',
             'certifications.verify',
+            'certification-issuers.manage',
         ];
 
         foreach ($permissions as $permission) {

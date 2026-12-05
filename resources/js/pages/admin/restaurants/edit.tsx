@@ -62,6 +62,17 @@ function EditWorkspace({ restaurant, cuisines, restaurantCategories }: Props) {
                     </div>
                 </header>
 
+                <Link
+                    href={`/admin/restaurants/${restaurant.id}/evidence`}
+                    className="inline-flex min-h-11 items-center font-semibold text-emerald-700 underline dark:text-emerald-400"
+                    onClick={(event) => {
+                        if (navigationBlocked.current) event.preventDefault();
+                    }}
+                    aria-disabled={busy}
+                >
+                    Manage private halal evidence
+                </Link>
+
                 <RestaurantEditForm
                     restaurant={restaurant}
                     cuisines={cuisines}

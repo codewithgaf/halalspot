@@ -36,6 +36,26 @@ class PlacePolicy
         return $user->can('places.publish');
     }
 
+    public function submitHalalEvidence(User $user, Place $place): bool
+    {
+        return $user->account_status === 'active'
+            && $user->hasRole('administrator')
+            && $user->can('places.update');
+    }
+
+    public function reviewHalalEvidence(User $user, Place $place): bool
+    {
+        return $user->account_status === 'active'
+            && $user->hasRole('administrator')
+            && $user->can('certifications.verify');
+    }
+
+    public function viewHalalEvidence(User $user, Place $place): bool
+    {
+        return $this->submitHalalEvidence($user, $place)
+            || $this->reviewHalalEvidence($user, $place);
+    }
+
     public function delete(User $user, Place $place): bool
     {
         return false;
