@@ -425,7 +425,7 @@ export function RestaurantEditForm({
                     )}
                     <RestaurantPhotoUpload
                         restaurantId={restaurant.id}
-                        existingPhotoCount={restaurant.photos.length}
+                        existingPhotos={restaurant.photos}
                         disabled={busy}
                         onMutationStart={beginPhoto}
                         onMutationFinish={finishOperation}

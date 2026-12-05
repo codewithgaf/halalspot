@@ -642,9 +642,97 @@ test('upload, cover and removal refreshes retain all unsaved fields and selectio
     await expect(page.getByRole('alert')).toContainText(
         'Connection interrupted',
     );
+
     expect(uploads).toBe(1);
     await assertUnsaved();
-    await page.getByRole('button', { name: 'Upload photos' }).click();
+
+    const uploadButton = page.getByRole('button', {
+        name: 'Upload photos',
+        exact: true,
+    });
+
+    const pendingPreviews = page.getByRole('region', {
+        name: 'Selected for upload',
+    });
+
+    const preview = pendingPreviews.getByRole('img', {
+        name: 'Preview of new.png',
+    });
+
+    await expect(preview).toBeVisible();
+
+    const originalPreviewUrl = await preview.getAttribute('src');
+
+    await expect(uploadButton).toBeDisabled();
+
+    await expect(page.getByLabel('Add restaurant photos')).toBeDisabled();
+
+    await expect(
+        pendingPreviews.getByRole('button', {
+            name: 'Remove pending photo new.png',
+        }),
+    ).toBeDisabled();
+
+    await expect(
+        pendingPreviews.getByRole('button', {
+            name: 'Clear selection',
+        }),
+    ).toBeDisabled();
+
+    let galleryRefreshes = 0;
+
+    await page.route('**/admin/restaurants/42/edit', async (route) => {
+        expect(route.request().method()).toBe('GET');
+
+        expect(route.request().headers()['x-inertia-partial-data']).toBe(
+            'restaurant',
+        );
+
+        galleryRefreshes++;
+
+        await respond(route);
+    });
+
+    await page
+        .getByRole('button', {
+            name: 'Refresh gallery',
+            exact: true,
+        })
+        .click();
+
+    await expect(
+        page.getByRole('heading', {
+            name: 'Gallery refreshed',
+            exact: true,
+        }),
+    ).toBeVisible();
+
+    expect(galleryRefreshes).toBe(1);
+    expect(uploads).toBe(1);
+
+    await expect(uploadButton).toBeDisabled();
+
+    await expect(preview).toHaveAttribute('src', originalPreviewUrl!);
+
+    await assertUnsaved();
+
+    await page
+        .getByRole('button', {
+            name: 'I have reviewed the gallery — enable upload',
+            exact: true,
+        })
+        .click();
+
+    await expect(uploadButton).toBeEnabled();
+
+    // Enabling upload must not automatically submit.
+    expect(uploads).toBe(1);
+
+    // Only this explicit action submits another POST.
+    await uploadButton.click();
+
+    await expect.poll(() => uploads).toBe(2);
+
     await expect(
         page
             .getByRole('region', { name: 'Existing restaurant photos' })
@@ -992,8 +1080,32 @@ test('removing a pending photo excludes its file from the upload payload', async
     expect(payload).not.toContain('filename="interior.png"');
 
     await expect(
-        page.getByText('Unable to upload photos.', { exact: false }),
+        page.getByRole('alert').filter({
+            hasText: 'Unable to confirm the upload outcome.',
+        }),
     ).toBeVisible();
+
+    await expect(
+        page.getByRole('button', {
+            name: 'Refresh gallery',
+            exact: true,
+        }),
+    ).toBeEnabled();
+
+    await expect(
+        page.getByRole('button', {
+            name: 'Upload photos',
+            exact: true,
+        }),
+    ).toBeDisabled();
+
+    await expect(previews.locator('img')).toHaveCount(2);
+
+    await expect(
+        previews.getByText('Upload outcome unconfirmed', {
+            exact: true,
+        }),
+    ).toHaveCount(2);
 
     expect(mutations).toEqual(['POST']);
 });
@@ -1199,7 +1311,7 @@ test('pending photo validation rejects invalid files and excess capacity without
     );
 
     await expect(
-        page.getByText('You can select up to 3 more photo(s).', {
+        page.getByText('You can select up to 2 more photo(s).', {
             exact: true,
         }),
     ).toBeVisible();
@@ -1222,7 +1334,7 @@ test('pending photo validation rejects invalid files and excess capacity without
     await expect(invalidFileMessage).toHaveCount(0);
 
     await expect(
-        page.getByText('You can select up to 3 more photo(s).', {
+        page.getByText('You can select up to 2 more photo(s).', {
             exact: true,
         }),
     ).toHaveCount(0);
@@ -2165,3 +2277,355 @@ test('leaving the restaurant editor revokes all remaining pending preview URLs',
         ).toHaveLength(1);
     }
 });
+
+for (const failure of ['network', 'http'] as const) {
+    test(`${failure} failure after simulated photo commit requires gallery review without automatic retry`, async ({
+        page,
+    }) => {
+        const state = await mount(page);
+
+        const picker = page.getByLabel('Add restaurant photos', {
+            exact: true,
+        });
+
+        const gallery = page.getByRole('region', {
+            name: 'Existing restaurant photos',
+        });
+
+        const previews = page.getByRole('region', {
+            name: 'Selected for upload',
+        });
+
+        const uploadButton = page.getByRole('button', {
+            name: 'Upload photos',
+            exact: true,
+        });
+
+        const refreshButton = page.getByRole('button', {
+            name: 'Refresh gallery',
+            exact: true,
+        });
+
+        const enableUploadButton = page.getByRole('button', {
+            name: 'I have reviewed the gallery — enable upload',
+            exact: true,
+        });
+
+        const discardButton = page.getByRole('button', {
+            name: 'Discard pending selection',
+            exact: true,
+        });
+
+        const restaurantName = page.getByLabel('Restaurant name');
+
+        await restaurantName.fill('Unsaved after uncertain upload');
+
+        let uploads = 0;
+        let refreshes = 0;
+        let coverChanges = 0;
+
+        // Simulate a successful server mutation followed
+        // by a failed network or HTTP response.
+        await page.route('**/admin/restaurants/42/photos', async (route) => {
+            expect(route.request().method()).toBe('POST');
+
+            uploads++;
+
+            state.props.restaurant.photos.push({
+                id: 103,
+                url: png,
+                position: 3,
+                is_cover: false,
+            });
+
+            if (failure === 'network') {
+                await route.abort('failed');
+            } else {
+                await route.fulfill({
+                    status: 500,
+                    body: 'Simulated server failure after commit',
+                });
+            }
+        });
+
+        // Simulate a failed first reconciliation,
+        // followed by successful gallery refreshes.
+        await page.route('**/admin/restaurants/42/edit', async (route) => {
+            expect(route.request().method()).toBe('GET');
+
+            expect(route.request().headers()['x-inertia-partial-data']).toBe(
+                'restaurant',
+            );
+
+            refreshes++;
+
+            if (refreshes === 1) {
+                if (failure === 'network') {
+                    await route.abort('failed');
+                } else {
+                    await route.fulfill({
+                        status: 500,
+                        body: 'Simulated gallery refresh failure',
+                    });
+                }
+
+                return;
+            }
+
+            await route.fulfill({
+                json: state,
+                headers: {
+                    'X-Inertia': 'true',
+                },
+            });
+        });
+
+        // Change the cover without changing the number
+        // of saved photos.
+        await page.route(
+            '**/admin/restaurants/42/photos/102/cover',
+            async (route) => {
+                expect(route.request().method()).toBe('PATCH');
+
+                coverChanges++;
+
+                for (const photo of state.props.restaurant.photos) {
+                    photo.is_cover = photo.id === 102;
+                }
+
+                await route.fulfill({
+                    json: state,
+                    headers: {
+                        'X-Inertia': 'true',
+                    },
+                });
+            },
+        );
+
+        // Establish the initial saved gallery.
+        await expect(
+            gallery.getByAltText(/^Restaurant photo \d+$/),
+        ).toHaveCount(2);
+
+        await picker.setInputFiles({
+            name: 'restaurant-front.png',
+            mimeType: 'image/png',
+            buffer: Buffer.from(png.split(',')[1], 'base64'),
+        });
+
+        const preview = previews.getByRole('img', {
+            name: 'Preview of restaurant-front.png',
+            exact: true,
+        });
+
+        await expect(preview).toBeVisible();
+
+        const previewUrl = await preview.getAttribute('src');
+
+        expect(previewUrl).toMatch(/^blob:/);
+
+        // Submit the original upload.
+        await uploadButton.click();
+
+        await expect(
+            page.getByRole('alert').filter({
+                hasText:
+                    failure === 'network'
+                        ? 'Connection interrupted.'
+                        : 'Unable to confirm the upload outcome.',
+            }),
+        ).toBeVisible();
+
+        expect(uploads).toBe(1);
+
+        // The browser has not received the updated gallery.
+        await expect(
+            gallery.getByAltText(/^Restaurant photo \d+$/),
+        ).toHaveCount(2);
+
+        await expect(uploadButton).toBeDisabled();
+        await expect(picker).toBeDisabled();
+
+        await expect(preview).toHaveAttribute('src', previewUrl!);
+
+        await expect(
+            previews.getByText('Upload outcome unconfirmed', {
+                exact: true,
+            }),
+        ).toBeVisible();
+
+        // First reconciliation attempt fails.
+        await refreshButton.click();
+
+        await expect(
+            page.getByRole('alert').filter({
+                hasText: 'Unable to refresh the restaurant gallery.',
+            }),
+        ).toBeVisible();
+
+        expect(refreshes).toBe(1);
+        expect(uploads).toBe(1);
+
+        // Failed reconciliation must not authorize retry.
+        await expect(uploadButton).toBeDisabled();
+        await expect(picker).toBeDisabled();
+        await expect(refreshButton).toBeEnabled();
+        await expect(enableUploadButton).toHaveCount(0);
+
+        await expect(
+            gallery.getByAltText(/^Restaurant photo \d+$/),
+        ).toHaveCount(2);
+
+        await expect(preview).toHaveAttribute('src', previewUrl!);
+
+        await expect(restaurantName).toHaveValue(
+            'Unsaved after uncertain upload',
+        );
+
+        // Second reconciliation succeeds.
+        await refreshButton.click();
+
+        await expect(
+            page.getByRole('heading', {
+                name: 'Gallery refreshed',
+                exact: true,
+            }),
+        ).toBeVisible();
+
+        expect(refreshes).toBe(2);
+
+        await expect(
+            gallery.getByAltText(/^Restaurant photo \d+$/),
+        ).toHaveCount(3);
+
+        expect(uploads).toBe(1);
+
+        await expect(uploadButton).toBeDisabled();
+
+        await expect(
+            page.getByText('The original upload outcome remains unconfirmed.', {
+                exact: false,
+            }),
+        ).toBeVisible();
+
+        await expect(
+            page.getByText(
+                'Retrying may create duplicate photos if the original upload succeeded.',
+                { exact: true },
+            ),
+        ).toBeVisible();
+
+        await expect(preview).toHaveAttribute('src', previewUrl!);
+
+        // Explicitly authorize a retry without submitting.
+        await enableUploadButton.click();
+
+        await expect(uploadButton).toBeEnabled();
+
+        expect(uploads).toBe(1);
+
+        // Retry approval does not resolve uncertainty.
+        await expect(
+            previews.getByText('Upload outcome unconfirmed', {
+                exact: true,
+            }),
+        ).toBeVisible();
+
+        // The authorized pending selection remains protected.
+        await expect(picker).toBeDisabled();
+
+        await expect(
+            previews.getByRole('button', {
+                name: 'Remove pending photo restaurant-front.png',
+                exact: true,
+            }),
+        ).toBeDisabled();
+
+        await expect(
+            previews.getByRole('button', {
+                name: 'Clear selection',
+                exact: true,
+            }),
+        ).toBeDisabled();
+
+        // Change the saved gallery after retry authorization.
+        await gallery
+            .getByRole('button', {
+                name: 'Set photo 2 as cover',
+                exact: true,
+            })
+            .click();
+
+        await expect.poll(() => coverChanges).toBe(1);
+
+        // The gallery signature changes even though
+        // the saved photo count remains the same.
+        await expect(
+            gallery.getByAltText(/^Restaurant photo \d+$/),
+        ).toHaveCount(3);
+
+        await expect(
+            page.getByRole('alert').filter({
+                hasText: 'The saved gallery has changed.',
+            }),
+        ).toBeVisible();
+
+        // Stale retry authorization must be invalidated.
+        await expect(uploadButton).toBeDisabled();
+        await expect(picker).toBeDisabled();
+        await expect(refreshButton).toBeEnabled();
+        await expect(enableUploadButton).toHaveCount(0);
+
+        expect(uploads).toBe(1);
+
+        await expect(preview).toHaveAttribute('src', previewUrl!);
+
+        await expect(restaurantName).toHaveValue(
+            'Unsaved after uncertain upload',
+        );
+
+        // Refresh again after the saved gallery changes.
+        await refreshButton.click();
+
+        await expect(
+            page.getByRole('heading', {
+                name: 'Gallery refreshed',
+                exact: true,
+            }),
+        ).toBeVisible();
+
+        expect(refreshes).toBe(3);
+
+        await expect(uploadButton).toBeDisabled();
+
+        await expect(discardButton).toBeEnabled();
+
+        // Discard affects only the local pending selection.
+        await discardButton.click();
+
+        await expect(previews).toHaveCount(0);
+
+        await expect(
+            page.getByRole('heading', {
+                name: 'Gallery refreshed',
+                exact: true,
+            }),
+        ).toHaveCount(0);
+
+        await expect(
+            gallery.getByAltText(/^Restaurant photo \d+$/),
+        ).toHaveCount(3);
+
+        await expect(uploadButton).toBeDisabled();
+        await expect(picker).toBeEnabled();
+
+        await expect(restaurantName).toHaveValue(
+            'Unsaved after uncertain upload',
+        );
+
+        // No automatic retry or additional upload occurred.
+        expect(uploads).toBe(1);
+        expect(refreshes).toBe(3);
+        expect(coverChanges).toBe(1);
+    });
+}
