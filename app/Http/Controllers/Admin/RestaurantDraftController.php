@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\StoreRestaurantDraftRequest;
 use App\Http\Requests\Admin\UpdateRestaurantDraftRequest;
 use App\Models\Place;
 use App\Services\Halal\RestaurantEvidenceWorkflow;
+use App\Services\Maps\MapPresentation;
 use App\Services\RestaurantClassification;
 use App\Services\RestaurantPhotoStorage;
 use App\Support\PhilippineLocalityDirectory;
@@ -142,6 +143,7 @@ class RestaurantDraftController extends Controller
         );
 
         return Inertia::render('admin/restaurants/create', [
+            'map' => app(MapPresentation::class)->configured(),
             'provinces' => $directory->provinces(),
             ...app(RestaurantClassification::class)->options(),
         ]);
@@ -238,6 +240,7 @@ class RestaurantDraftController extends Controller
         $detail = $place->restaurantDetail;
 
         return Inertia::render('admin/restaurants/edit', [
+            'map' => app(MapPresentation::class)->configured(),
             'provinces' => app(PhilippineLocalityDirectory::class)->provinces(),
             ...app(RestaurantClassification::class)->options(),
             'restaurant' => [

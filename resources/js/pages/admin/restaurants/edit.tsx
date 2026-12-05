@@ -1,3 +1,4 @@
+import type { MapPresentation } from '@/types/halalspot/directions';
 import { Head, Link } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import type { ClassificationOption } from '@/components/admin/restaurants/restaurant-classification-section';
@@ -8,6 +9,7 @@ import {
 } from '@/components/admin/restaurants/restaurant-edit-form';
 
 type Props = {
+    map?: MapPresentation | null;
     restaurant: EditableRestaurant;
     cuisines: ClassificationOption[];
     restaurantCategories: ClassificationOption[];
@@ -17,7 +19,12 @@ export default function EditRestaurant(props: Props) {
     return <EditWorkspace key={props.restaurant.id} {...props} />;
 }
 
-function EditWorkspace({ restaurant, cuisines, restaurantCategories }: Props) {
+function EditWorkspace({
+    restaurant,
+    cuisines,
+    restaurantCategories,
+    map,
+}: Props) {
     const navigationBlocked = useRef(false);
     const [busy, setBusy] = useState(false);
     return (
@@ -74,6 +81,7 @@ function EditWorkspace({ restaurant, cuisines, restaurantCategories }: Props) {
                 </Link>
 
                 <RestaurantEditForm
+                    map={map}
                     restaurant={restaurant}
                     cuisines={cuisines}
                     categories={restaurantCategories}

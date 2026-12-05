@@ -1,3 +1,5 @@
+import { RestaurantLocationPicker } from './restaurant-location-picker';
+import type { MapPresentation } from '@/types/halalspot/directions';
 import LocalityAutocomplete, {
     type City,
 } from '@/components/locality-autocomplete';
@@ -44,6 +46,7 @@ export type EditableRestaurant = {
     photos: RestaurantPhoto[];
 };
 type Props = {
+    map?: MapPresentation | null;
     restaurant: EditableRestaurant;
     cuisines: ClassificationOption[];
     categories: ClassificationOption[];
@@ -65,6 +68,7 @@ const inputStyles =
     'mt-2 min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-500 dark:border-white/15 dark:bg-[#12251d] dark:text-white';
 
 export function RestaurantEditForm({
+    map = null,
     restaurant,
     cuisines,
     categories,
@@ -316,36 +320,21 @@ export function RestaurantEditForm({
                         }
                         helpText="Changing locality or coordinates requires evidence and geographic reassessment. A locality selection alone is not geographic verification."
                     />
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        {(['latitude', 'longitude'] as const).map((field) => (
-                            <label
-                                key={field}
-                                className="block text-sm font-semibold capitalize"
-                            >
-                                {field}
-                                <input
-                                    type="number"
-                                    step="any"
-                                    min={field === 'latitude' ? -90 : -180}
-                                    max={field === 'latitude' ? 90 : 180}
-                                    value={form.data[field]}
-                                    onChange={(event) =>
-                                        form.setData(field, event.target.value)
-                                    }
-                                    aria-invalid={Boolean(form.errors[field])}
-                                    className={inputStyles}
-                                />
-                                {form.errors[field] && (
-                                    <p
-                                        role="alert"
-                                        className="text-sm text-red-700 dark:text-red-400"
-                                    >
-                                        {form.errors[field]}
-                                    </p>
-                                )}
-                            </label>
-                        ))}
-                    </div>
+                    <RestaurantLocationPicker
+                        map={map}
+                        latitude={form.data.latitude}
+                        longitude={form.data.longitude}
+                        disabled={busy}
+                        errors={form.errors}
+                        onChange={(latitude, longitude) => {
+                            form.setData((data) => ({
+                                ...data,
+                                latitude,
+                                longitude,
+                            }));
+                            form.clearErrors('latitude', 'longitude');
+                        }}
+                    />
                     <div>
                         <label
                             htmlFor="edit-address"

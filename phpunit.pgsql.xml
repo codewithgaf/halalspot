@@ -18,6 +18,8 @@
         </include>
     </source>
     <php>
+        <env name="MAPS_TILES_APPROVED" value="false"/>
+        <env name="MAPS_ROUTES_APPROVED" value="false"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

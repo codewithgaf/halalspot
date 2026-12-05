@@ -1,15 +1,18 @@
+import type { MapPresentation } from '@/types/halalspot/directions';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, LockKeyhole } from 'lucide-react';
 import { RestaurantCreateForm } from '@/components/admin/restaurants/restaurant-create-form';
 import type { ClassificationOption } from '@/components/admin/restaurants/restaurant-classification-section';
 
 type CreateRestaurantProps = {
+    map?: MapPresentation | null;
     provinces: string[];
     cuisines: ClassificationOption[];
     restaurantCategories: ClassificationOption[];
 };
 
 export default function CreateRestaurant({
+    map,
     provinces,
     cuisines,
     restaurantCategories,
@@ -54,6 +57,7 @@ export default function CreateRestaurant({
                 </header>
 
                 <RestaurantCreateForm
+                    map={map}
                     provinces={provinces}
                     cuisines={cuisines}
                     categories={restaurantCategories}
