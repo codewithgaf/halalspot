@@ -98,6 +98,12 @@ class RestaurantEvidenceController extends Controller
         /** @var FilesystemAdapter $disk */
         $disk = Storage::disk('local');
         abort_unless($disk->exists($evidence->document_path), 404);
+        $absolute = $disk->path($evidence->document_path);
+        $resolved = realpath($absolute);
+        $root = realpath($disk->path(''));
+        abort_unless(is_string($resolved) && is_string($root) && ! is_link($absolute)
+            && dirname($resolved) === $root.DIRECTORY_SEPARATOR.'restaurant-evidence'.DIRECTORY_SEPARATOR.$place->id, 404);
+
         $extensions = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
         $extension = $extensions[$evidence->document_mime] ?? null;
         abort_if($extension === null, 404);

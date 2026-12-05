@@ -18,6 +18,11 @@ class RestaurantPhotoResponse
         /** @var FilesystemAdapter $disk */
         $disk = Storage::disk('local');
         abort_unless($disk->exists($photo->path), 404);
+        $absolute = $disk->path($photo->path);
+        $resolved = realpath($absolute);
+        $root = realpath($disk->path(''));
+        abort_unless(is_string($resolved) && is_string($root) && ! is_link($absolute)
+            && dirname($resolved) === $root.DIRECTORY_SEPARATOR.'restaurant-photos'.DIRECTORY_SEPARATOR.$place->id, 404);
 
         return $disk->response($photo->path, null, [
             'Cache-Control' => 'private, no-store, max-age=0',

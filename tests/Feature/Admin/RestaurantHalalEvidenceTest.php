@@ -376,3 +376,14 @@ it('immediately loses certified eligibility when the issuer is suspended or reas
     });
     expect(app(EffectiveHalalStatus::class)->forPlace($this->place))->toBe('unknown');
 })->with(['suspension', 'overdue']);
+
+it('rejects a symlink masquerading as a private evidence document', function () {
+    configureEvidenceTestPolicy();
+    $evidence = $this->workflow->submit($this->admin, $this->place, evidenceInput());
+    $disk = Storage::disk('local');
+    $disk->put('other-private.txt', 'Private unrelated fixture content');
+    $disk->delete($evidence->document_path);
+    symlink($disk->path('other-private.txt'), $disk->path($evidence->document_path));
+    loginEvidenceAdministrator($this->admin);
+    $this->get(route('admin.restaurants.evidence.document', [$this->place, $evidence]))->assertNotFound()->assertDontSee('Private unrelated fixture content');
+});

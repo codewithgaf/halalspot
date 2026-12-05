@@ -91,3 +91,15 @@ it('keeps unknown published records out of discovery and returns bounded empty r
     $this->get('/?locality=all')->assertInertia(fn (Assert $page) => $page->has('places', 0)->where('pagination.total', 0)->where('pagination.from', null));
     $this->get('/restaurants/unknown-published')->assertNotFound();
 });
+
+it('rejects a symlink masquerading as an eligible restaurant photo', function () {
+    Storage::fake('local');
+    $place = discoveryFixture('symbolic-photo-fixture');
+    $disk = Storage::disk('local');
+    $disk->put('other-private.txt', 'Private unrelated fixture content');
+    $disk->makeDirectory('restaurant-photos/'.$place->id);
+    $path = 'restaurant-photos/'.$place->id.'/symbolic.jpg';
+    symlink($disk->path('other-private.txt'), $disk->path($path));
+    $photo = $place->photos()->create(['path' => $path, 'position' => 1, 'is_cover' => true]);
+    $this->get(route('restaurants.photos.show', [$place, $photo]))->assertNotFound()->assertDontSee('Private unrelated fixture content');
+});
