@@ -7,6 +7,9 @@ use App\Models\Cuisine;
 use App\Models\Place;
 use App\Models\RestaurantCategory;
 use App\Models\RestaurantHalalEvidence;
+use App\Services\Maps\DirectionsProvider;
+use App\Services\Maps\MapPresentation;
+use App\Services\Maps\UnavailableDirectionsProvider;
 use App\Services\Places\PublicRestaurantEligibility;
 use App\Services\Places\RestaurantDiscovery;
 use App\Support\PhilippineLocalityDirectory;
@@ -50,7 +53,7 @@ class PublicPlaceController extends Controller
         ]);
     }
 
-    public function show(string $slug): Response
+    public function show(string $slug, DirectionsProvider $directions): Response
     {
         $place = Place::query()->publiclyEligible()->where('slug', $slug)
             ->with(['photos', 'restaurantDetail.category', 'restaurantDetail.cuisines'])
@@ -74,6 +77,9 @@ class PublicPlaceController extends Controller
                 'halalStatus' => $kind === 'certification' ? 'verified_certification' : 'self_declared',
                 'evidenceSummary' => $this->summary($evidence),
                 'reportsEnabled' => filled(config('halal.report_policy_version')),
+                'map' => app(MapPresentation::class)->configured(),
+                'directionsAvailable' => (bool) config('maps.routes_approved') && (int) config('maps.daily_route_limit') > 0
+                    && ! ($directions instanceof UnavailableDirectionsProvider),
             ],
         ]);
     }

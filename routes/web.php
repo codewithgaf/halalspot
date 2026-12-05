@@ -15,6 +15,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PublicEvidenceReportController;
 use App\Http\Controllers\PublicPlaceController;
 use App\Http\Controllers\PublicRestaurantPhotoController;
+use App\Http\Controllers\RestaurantDirectionsController;
 use App\Http\Controllers\SavedPlaceController;
 use App\Http\Controllers\SavedPlacesPageController;
 use App\Http\Controllers\Settings\LocalitySearchController;
@@ -41,6 +42,9 @@ Route::get('/restaurants/{place}/photos/{photo}', [PublicRestaurantPhotoControll
 
 Route::post('/restaurants/{place}/halal-reports', [PublicEvidenceReportController::class, 'store'])
     ->whereNumber('place')->middleware('throttle:halal-reports')->name('restaurants.halal-reports.store');
+
+Route::post('/restaurants/{place}/directions', [RestaurantDirectionsController::class, 'store'])
+    ->whereNumber('place')->middleware('throttle:20,1')->name('restaurants.directions.store');
 
 Route::get('/restaurants/{slug}', [PublicPlaceController::class, 'show'])
     ->name('restaurants.show');

@@ -35,9 +35,11 @@ test('guest report stays private and a real MFA administrator investigates witho
     await page
         .getByRole('button', { name: 'Submit private report', exact: true })
         .click();
-    await expect(page.getByRole('status')).toContainText(
-        'Your report was received for private staff review',
-    );
+    await expect(
+        page
+            .getByRole('status')
+            .filter({ hasText: 'Your report was received' }),
+    ).toContainText('Your report was received for private staff review');
     await expect(
         page.getByText('Verified Certification', { exact: true }),
     ).toBeVisible();

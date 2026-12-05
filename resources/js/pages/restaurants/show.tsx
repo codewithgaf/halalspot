@@ -1,3 +1,4 @@
+import { RestaurantDirections } from '@/components/halalspot/restaurant-directions';
 import { EvidenceReportForm } from '@/components/halalspot/evidence-report-form';
 import { RestaurantSaveAction } from '@/components/halalspot/restaurant-save-action';
 import { HalalClassification } from '@/components/halalspot/halal-classification';
@@ -126,7 +127,8 @@ export default function RestaurantShow({ place }: RestaurantShowProps) {
                                 </p>
                             </section>
                         )}
-                        {(place.category || place.cuisines?.length) && (
+                        {(place.category ||
+                            (place.cuisines?.length ?? 0) > 0) && (
                             <section aria-label="Restaurant classification">
                                 <h2 className="text-xl font-semibold">
                                     Category and cuisines
@@ -154,6 +156,14 @@ export default function RestaurantShow({ place }: RestaurantShowProps) {
                                 ))}
                             </section>
                         )}
+                        <RestaurantDirections
+                            placeId={place.id}
+                            name={place.name}
+                            latitude={place.latitude}
+                            longitude={place.longitude}
+                            map={place.map ?? null}
+                            available={place.directionsAvailable ?? false}
+                        />
                         <RestaurantSaveAction place={place} />
                         <EvidenceReportForm
                             placeId={place.id}

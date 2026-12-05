@@ -1,3 +1,5 @@
+import type { MapPresentation } from './directions';
+
 export type PlaceDetail = {
     id: string;
     name: string;
@@ -11,6 +13,8 @@ export type PlaceDetail = {
     longitude: string | null;
     imageUrl: string | null;
     reportsEnabled?: boolean;
+    map?: MapPresentation | null;
+    directionsAvailable?: boolean;
     photos?: { id: number; url: string }[];
     category?: string | null;
     cuisines?: string[];

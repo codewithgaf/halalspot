@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Services\Geography\GeographicVerifier;
 use App\Services\Geography\UnavailableGeographicVerifier;
+use App\Services\Maps\DirectionsProvider;
+use App\Services\Maps\UnavailableDirectionsProvider;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -23,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(GeographicVerifier::class, UnavailableGeographicVerifier::class);
+        $this->app->bind(DirectionsProvider::class, UnavailableDirectionsProvider::class);
     }
 
     /**
