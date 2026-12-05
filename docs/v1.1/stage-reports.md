@@ -1,5 +1,7 @@
 # Stage reports A–K
 
+Current scope/status: [current-status.md](current-status.md). MAP-CR-001 supersedes the earlier embedded live-routing requirement and no-push handoff: MAP-01A uses local/configurable Leaflet tiles and external Google Maps directions; MAP-01B is deferred. Earlier checkpoint statements below are historical. No merge/deployment is authorized.
+
 All checkpoints use branch feat/v1.1-publication-discovery-trust-maps. Tests/fixtures use isolated databases and private storage. No live migrations, push, remote PR, merge, deployment, provider account or purchase occurred. Final execution results and limitations are in qa.md; the final documentation commit identifies the completed local checkpoint.
 
 ## Stage 0 — audit and baseline
@@ -129,3 +131,7 @@ All checkpoints use branch feat/v1.1-publication-discovery-trust-maps. Tests/fix
 | I Limitations             | No authorized push means no new GitHub CI result; no live smoke, actual issuer verification, production backup/restore or full manual accessibility QA.                        |
 | J Git checkpoint          | Security/rollout checks ed229c9 and runtime fixes 5661145; final documentation follows; exact HEAD is reported in final handoff. All local edits are committed before handoff. |
 | K Mentorship              | Passing tests provide evidence for specific behaviors. Release readiness also needs real data, service contracts, operational ownership and explicit rollout approval.         |
+
+## MAP-CR-001 final consolidation checkpoint
+
+MAP-01A is implemented and verified: shared Create/Edit picker, stored-coordinate initialization/click/drag/manual entry, responsive/error handling and eligible public Leaflet/Google Maps directions. The previous origin/road-route/distance/ETA requirement is superseded and deferred as MAP-01B. No new migration/dependency or real proof/evidence seeding was required. Existing application/security milestones remain; private media additionally rejects symlink escapes. Source commits: 19f37b1, 0398a0e and f4a0686. Final local results: SQLite 596 passed/20 expected skips (3,895 assertions), PostgreSQL 616 passed (3,967), production-bundle Chromium 371 passed; static/build/audits pass. Actual fictional screenshots/manual QA/current operational dependencies are consolidated in current-status.md. Per subsequent founder steering, push/PR commands are a manual handoff; no feature-head GitHub CI result or production launch is claimed.

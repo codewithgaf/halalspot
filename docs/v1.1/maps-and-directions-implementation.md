@@ -1,5 +1,7 @@
 # MAP-01 provider-neutral implementation
 
+Current scope/status: [current-status.md](current-status.md). MAP-CR-001 supersedes the earlier embedded live-routing requirement and no-push handoff: MAP-01A uses local/configurable Leaflet tiles and external Google Maps directions; MAP-01B is deferred. Earlier checkpoint statements below are historical. No merge/deployment is authorized.
+
 Live integrations remain closed under the founder decision. This implementation does not establish live geography, map tiles, geocoding or driving routes. No account, credential, external service or billing was configured; authorized external spending remains ₱0.
 
 ## Implemented behavior

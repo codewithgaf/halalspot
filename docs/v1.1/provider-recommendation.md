@@ -1,5 +1,7 @@
 # DEP-01 / DEP-04 provider recommendation for founder review
 
+Current scope/status: [current-status.md](current-status.md). MAP-CR-001 supersedes the earlier embedded live-routing requirement and no-push handoff: MAP-01A uses local/configurable Leaflet tiles and external Google Maps directions; MAP-01B is deferred. Earlier checkpoint statements below are historical. No merge/deployment is authorized.
+
 Research checked 2026-12-05. Recommendation only. Approved spend is **₱0**; no accounts, billing, subscriptions, credentials or live integration have been activated. Philippine branch/address accuracy has not been live-tested for any candidate.
 
 ## Recommended pilot

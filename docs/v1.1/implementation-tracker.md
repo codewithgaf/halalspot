@@ -1,5 +1,7 @@
 # MVP v1.1 implementation tracker
 
+Current scope/status: [current-status.md](current-status.md). MAP-CR-001 supersedes the earlier embedded live-routing requirement and no-push handoff: MAP-01A uses local/configurable Leaflet tiles and external Google Maps directions; MAP-01B is deferred. Earlier checkpoint statements below are historical. No merge/deployment is authorized.
+
 Updated 2026-12-05 (Asia/Manila). Base ac001858995d2f3016789366d0e60458563406b1. Branch feat/v1.1-publication-discovery-trust-maps. No AGENTS.md found. The original PRD/SRS/ARD were unavailable; historical documents are preserved and requirements-amendment-001.md records the supplied directive.
 
 ## Stage acceptance

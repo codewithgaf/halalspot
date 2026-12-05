@@ -1,5 +1,7 @@
 # Geographic eligibility and map provider evaluation
 
+Current scope/status: [current-status.md](current-status.md). MAP-CR-001 supersedes the earlier embedded live-routing requirement and no-push handoff: MAP-01A uses local/configurable Leaflet tiles and external Google Maps directions; MAP-01B is deferred. Earlier checkpoint statements below are historical. No merge/deployment is authorized.
+
 Review date: 2026-12-05. No provider selected, account purchased, credential configured or live smoke test performed.
 
 ## DEP-01

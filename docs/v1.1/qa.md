@@ -138,3 +138,31 @@ A custom-format pg_dump backup was created outside the repository under the user
 The schema audit now reports schema_ready=true: one stored published restaurant, zero currently eligible. Actual HTTP GET checks on a temporary local application server returned 200 and the correct page component for /, /admin/restaurants and /admin/restaurants/18/evidence, without login/MFA redirects. Private checks reused the supplied local authenticated session, without logging its cookie or bypassing the application's middleware. The temporary verification server was stopped afterward. No existing user permissions or MFA state changed. No new feature code or automated tests were added for this operational schema update; the migrations already passed the full isolated regression in the initial checkpoint.
 
 The earlier no-development-migration checkpoint is historical; this local repair updates that state. Production migrations, provider activation and production release remain unauthorized. Existing listings remain private unless the approved evidence/geography rules are satisfied.
+
+## Final MAP-CR-001 consolidation (2026-12-05)
+
+This checkpoint supersedes the previous embedded-routing requirement. MAP-01A is the shared administrator location picker, eligible public Leaflet location map and official external Google Maps directions. MAP-01B live routing/distance/ETA is deliberately deferred. No evidence/geographic eligibility rule or declaration advisory gate was relaxed. The local four-migration batch 14 remains applied and was not rerun; no new migration or real-data seeding was performed.
+
+| Final command                | Actual result                                                                                                           |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| npm run check                | 235 files formatted, 192 linted at the implementation checkpoint; zero warnings/errors (later documentation adds files) |
+| npm run types:check          | Passed                                                                                                                  |
+| ./vendor/bin/pint --test     | Passed                                                                                                                  |
+| PHPStan level 7              | Passed, zero errors                                                                                                     |
+| SQLite isolated memory suite | 596 passed, 20 expected skips; 3,895 assertions; exit 0                                                                 |
+| Guarded PostgreSQL suite     | 616 passed; 3,967 assertions; actual database/user guard passed; exit 0                                                 |
+| npm run build                | Passed, exit 0                                                                                                          |
+| CI=true npm run test:e2e     | 371 passed against production bundle; exit 0                                                                            |
+| Composer validation          | Passed                                                                                                                  |
+| npm / Composer audit         | Zero known advisories; no dependency additions in this consolidation                                                    |
+| git diff --check             | Passed                                                                                                                  |
+
+The smallest relevant additions cover click/drag coordinate synchronization, stored-coordinate initialization, explicit zero/manual fallback, form persistence and material evidence invalidation, preserved existing photo access, responsive themes/keyboard labels, no automatic origin/geolocation, official URL/destination encoding, private destinations, default-closed deferred routing and symlink refusal for public photos/private evidence. Existing sensitive decision/concurrency/MFA/expiry/issuer/report/Saved Places tests remain. The public browser cases were adapted to the founder's revised external-navigation behavior; future routing server contracts and deterministic validation tests remain.
+
+Development runs found a new fixture using position 0 despite PostgreSQL's existing 1-based photo constraint, and an old exact payload expectation missing the two new empty coordinate fields. The fixture now uses position 1; the assertion retains its previous field checks and explicitly checks empty latitude/longitude. No constraint, authorization or assertion was removed to waive a failure. Full final suites pass. Browser tests use only local labeled synthetic tiles; remote tile availability is not a CI dependency.
+
+Actual UI screenshots are under screenshots/ with a manifest identifying fictional isolated data and synthetic imagery. Agent inspection covered desktop/light and mobile/dark maps, coordinate feedback, evidence history, publication readiness, public popup/Google handoff and existing photo presentation. Automated checks include keyboard manual-coordinate fallback and responsive overflow. Full human screen-reader/WCAG/provider accuracy acceptance remains unverified. One identified OSM HEAD probe returned 200/cache metadata without downloading imagery; this does not establish service reliability or production suitability.
+
+The combined source review is final-source-review.md. current-status.md is authoritative. GitHub integration/CI must be reported from actual remote evidence; missing terminal credentials are not a passing push gate.
+
+GitHub follow-up: the founder selected “Leave the final push commands for me” after local HTTPS/SSH authentication diagnostics. No branch push, PR creation or feature-head CI was performed. current-status.md contains the exact safe commands and does not claim a remote CI pass. All local verification/results above remain valid.
