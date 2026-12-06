@@ -1,3 +1,7 @@
+import {
+    RestaurantWorkspaceNavigation,
+    type RestaurantWorkspaceLinks,
+} from '@/components/admin/restaurants/restaurant-workspace-navigation';
 import type { MapPresentation } from '@/types/halalspot/directions';
 import { Head, Link } from '@inertiajs/react';
 import { useRef, useState } from 'react';
@@ -9,6 +13,7 @@ import {
 } from '@/components/admin/restaurants/restaurant-edit-form';
 
 type Props = {
+    workspaceLinks?: RestaurantWorkspaceLinks;
     map?: MapPresentation | null;
     restaurant: EditableRestaurant;
     cuisines: ClassificationOption[];
@@ -24,6 +29,7 @@ function EditWorkspace({
     cuisines,
     restaurantCategories,
     map,
+    workspaceLinks,
 }: Props) {
     const navigationBlocked = useRef(false);
     const [busy, setBusy] = useState(false);
@@ -69,16 +75,14 @@ function EditWorkspace({
                     </div>
                 </header>
 
-                <Link
-                    href={`/admin/restaurants/${restaurant.id}/evidence`}
-                    className="inline-flex min-h-11 items-center font-semibold text-emerald-700 underline dark:text-emerald-400"
-                    onClick={(event) => {
+                <RestaurantWorkspaceNavigation
+                    links={workspaceLinks}
+                    current="details"
+                    busy={busy}
+                    onNavigate={(event) => {
                         if (navigationBlocked.current) event.preventDefault();
                     }}
-                    aria-disabled={busy}
-                >
-                    Manage private halal evidence
-                </Link>
+                />
 
                 <RestaurantEditForm
                     map={map}

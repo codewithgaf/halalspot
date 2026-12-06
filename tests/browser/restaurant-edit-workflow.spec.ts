@@ -29,6 +29,11 @@ function fixture() {
     return {
         component: 'admin/restaurants/edit',
         props: {
+            workspaceLinks: {
+                details: url,
+                evidence: '/admin/restaurants/42/evidence',
+                publication: '/admin/restaurants/42/publication',
+            },
             restaurant: {
                 id: 42,
                 name: 'Saved restaurant',
@@ -531,6 +536,14 @@ test('details guard duplicates, navigation and photos, then recover from network
     await page
         .getByRole('link', { name: 'Back to restaurants' })
         .evaluate((link) => (link as HTMLElement).click());
+    const workspaces = page.getByRole('navigation', {
+        name: 'Restaurant workspaces',
+        exact: true,
+    });
+    for (const link of await workspaces.getByRole('link').all()) {
+        await expect(link).toHaveAttribute('aria-disabled', 'true');
+        await link.evaluate((element) => (element as HTMLElement).click());
+    }
     await expect(page).toHaveURL(url);
     release();
     await expect(page.getByRole('alert')).toContainText(
@@ -638,6 +651,15 @@ test('upload, cover and removal refreshes retain all unsaved fields and selectio
     await expect(
         page.getByRole('button', { name: 'Set photo 2 as cover' }),
     ).toBeDisabled();
+    const workspaces = page.getByRole('navigation', {
+        name: 'Restaurant workspaces',
+        exact: true,
+    });
+    for (const link of await workspaces.getByRole('link').all()) {
+        await expect(link).toHaveAttribute('aria-disabled', 'true');
+        await link.evaluate((element) => (element as HTMLElement).click());
+    }
+    await expect(page).toHaveURL(url);
     release();
     await expect(page.getByRole('alert')).toContainText(
         'Connection interrupted',

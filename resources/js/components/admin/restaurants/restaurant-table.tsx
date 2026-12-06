@@ -1,3 +1,4 @@
+import { RestaurantPublicationAction } from './restaurant-publication-action';
 import { RestaurantHalalStatus } from './restaurant-halal-status';
 import { Link } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
@@ -34,7 +35,7 @@ export function RestaurantTable({ restaurants }: Props) {
 
                         <th
                             scope="col"
-                            className="w-40 px-4 py-3 text-right text-xs font-semibold text-slate-600 dark:text-slate-300"
+                            className="w-56 px-4 py-3 text-right text-xs font-semibold text-slate-600 dark:text-slate-300"
                         >
                             Actions
                         </th>
@@ -100,9 +101,14 @@ export function RestaurantTable({ restaurants }: Props) {
                             </td>
 
                             <td className="px-4 py-3 text-right">
-                                <RestaurantDraftAction
-                                    restaurant={restaurant}
-                                />
+                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                    <RestaurantPublicationAction
+                                        restaurant={restaurant}
+                                    />
+                                    <RestaurantDraftAction
+                                        restaurant={restaurant}
+                                    />
+                                </div>
                             </td>
                         </tr>
                     ))}

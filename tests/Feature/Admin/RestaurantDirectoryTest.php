@@ -456,3 +456,57 @@ it('returns null for restaurants without a cover photo', function () {
             ->where('restaurants.data.0.cover_photo_url', null)
         );
 });
+
+it('provides only authorized restaurant workspace destinations and keeps editing draft only', function (string $status, array $permissions) {
+    $admin = signInRestaurantDirectoryAdministrator();
+    $admin->roles()->firstOrFail()->syncPermissions($permissions);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $admin->unsetRelation('roles')->unsetRelation('permissions');
+    $place = Place::create([
+        'name' => 'Navigation fixture', 'slug' => 'navigation-fixture',
+        'city' => 'City of Iligan',
+    ]);
+    $place->forceFill([
+        'publication_status' => $status,
+        'address' => 'Synthetic navigation fixture address',
+        'latitude' => 8.228,
+        'longitude' => 124.245,
+        'published_at' => $status === 'published' ? now() : null,
+    ])->save();
+    $links = [
+        'details' => $status === 'draft' && in_array('places.update', $permissions, true)
+            ? route('admin.restaurants.edit', $place) : null,
+        'evidence' => array_intersect(['places.update', 'certifications.verify'], $permissions) !== []
+            ? route('admin.restaurants.evidence.index', $place) : null,
+        'publication' => in_array('places.publish', $permissions, true)
+            ? route('admin.restaurants.publication.show', $place) : null,
+    ];
+    foreach (['details', 'evidence', 'publication'] as $workspace) {
+        $url = match ($workspace) {
+            'details' => route('admin.restaurants.edit', $place),
+            'evidence' => route('admin.restaurants.evidence.index', $place),
+            'publication' => route('admin.restaurants.publication.show', $place),
+        };
+        $response = $this->get($url);
+        if ($links[$workspace] !== null) {
+            $response->assertOk()->assertInertia(fn (Assert $page) => $page->where('workspaceLinks', $links));
+        } elseif ($workspace === 'details' && in_array('places.update', $permissions, true)) {
+            $response->assertStatus(409);
+        } else {
+            $response->assertForbidden();
+        }
+    }
+    if (in_array('places.update', $permissions, true)) {
+        $this->get(route('admin.restaurants.index'))->assertOk()->assertInertia(
+            fn (Assert $page) => $page->where('restaurants.data.0.publication_url', $links['publication'])
+        );
+    }
+})->with([
+    'draft administrator' => ['draft', ['places.update', 'places.publish']],
+    'published administrator' => ['published', ['places.update', 'places.publish']],
+    'archived administrator' => ['archived', ['places.update', 'places.publish']],
+    'draft editor' => ['draft', ['places.update']],
+    'publisher without evidence or edit permission' => ['draft', ['places.publish']],
+    'evidence reviewer without edit or publish permission' => ['draft', ['certifications.verify']],
+    'no workspace permissions' => ['draft', []],
+]);

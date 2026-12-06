@@ -10,6 +10,7 @@ use App\Models\Place;
 use App\Models\RestaurantHalalEvidence;
 use App\Services\Halal\EffectiveHalalStatus;
 use App\Services\Halal\RestaurantEvidenceWorkflow;
+use App\Support\RestaurantWorkspaceNavigation;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,7 @@ class RestaurantEvidenceController extends Controller
         Inertia::encryptHistory();
 
         return Inertia::render('admin/restaurants/evidence', [
+            'workspaceLinks' => RestaurantWorkspaceNavigation::links($place),
             'restaurant' => $place->only(['id', 'name', 'city', 'publication_status']),
             'effectiveStatus' => $status->forPlace($place),
             'canSubmit' => $request->user()->can('submitHalalEvidence', $place),

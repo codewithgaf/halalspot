@@ -92,6 +92,25 @@ test('real MFA staff privately submits, reviews and invalidates branch evidence 
         .getByRole('button', { name: 'Submit for review', exact: true })
         .click();
     await expect(page.getByText('Review status: Pending review')).toBeVisible();
+    const workspaces = page.getByRole('navigation', {
+        name: 'Restaurant workspaces',
+        exact: true,
+    });
+    await expect(workspaces.locator('[aria-current="page"]')).toHaveText(
+        'Halal Evidence',
+    );
+    await workspaces
+        .getByRole('link', { name: 'Publication', exact: true })
+        .click();
+    await expect(page).toHaveURL(`/admin/restaurants/${data.id}/publication`);
+    await expect(
+        page.getByRole('button', { name: 'publish', exact: true }),
+    ).toBeDisabled();
+    await page
+        .getByRole('link', { name: 'Review halal evidence', exact: true })
+        .click();
+    await expect(page).toHaveURL(`/admin/restaurants/${data.id}/evidence`);
+
     const downloadUrl = await page
         .getByRole('link', { name: /Download private evidence/ })
         .getAttribute('href');
@@ -138,10 +157,19 @@ test('real MFA staff privately submits, reviews and invalidates branch evidence 
             () => document.documentElement.scrollWidth <= innerWidth,
         ),
     ).toBe(true);
-    await page.goto(`/admin/restaurants/${data.id}/publication`);
+    await workspaces
+        .getByRole('link', { name: 'Publication', exact: true })
+        .click();
     await expect(
         page.getByRole('button', { name: 'publish', exact: true }),
     ).toBeDisabled();
+    await page
+        .getByRole('link', { name: 'Review restaurant details', exact: true })
+        .click();
+    await expect(page).toHaveURL(`/admin/restaurants/${data.id}/edit`);
+    await workspaces
+        .getByRole('link', { name: 'Publication', exact: true })
+        .click();
     fixture('geography', String(data.id));
     await page.reload();
     await page.getByRole('button', { name: 'publish', exact: true }).click();
@@ -156,6 +184,13 @@ test('real MFA staff privately submits, reviews and invalidates branch evidence 
     await expect(
         page.getByText('Publication status: published', { exact: true }),
     ).toBeVisible();
+    await expect(
+        workspaces.getByRole('link', {
+            name: 'Restaurant Details',
+            exact: true,
+        }),
+    ).toHaveCount(0);
+
     await page.getByRole('button', { name: 'unpublish', exact: true }).click();
     await page
         .getByRole('dialog')
@@ -168,7 +203,12 @@ test('real MFA staff privately submits, reviews and invalidates branch evidence 
     await expect(
         page.getByText('Publication status: draft', { exact: true }),
     ).toBeVisible();
-    await page.goto(`/admin/restaurants/${data.id}/edit`);
+    await workspaces
+        .getByRole('link', { name: 'Restaurant Details', exact: true })
+        .click();
+    await expect(workspaces.locator('[aria-current="page"]')).toHaveText(
+        'Restaurant Details',
+    );
     await page
         .getByRole('textbox', { name: 'Restaurant name', exact: true })
         .fill('Changed fictional branch identity');

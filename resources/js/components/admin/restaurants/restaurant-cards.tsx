@@ -1,3 +1,4 @@
+import { RestaurantPublicationAction } from './restaurant-publication-action';
 import { RestaurantHalalStatus } from './restaurant-halal-status';
 import { Link } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
@@ -52,6 +53,7 @@ export function RestaurantCards({ restaurants }: Props) {
                                 {restaurant.city || 'City not specified'}
                             </span>
                         </p>
+                        <RestaurantPublicationAction restaurant={restaurant} />
                         <RestaurantPublicationStatus
                             status={restaurant.publication_status}
                         />

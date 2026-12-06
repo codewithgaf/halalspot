@@ -1,3 +1,7 @@
+import {
+    RestaurantWorkspaceNavigation,
+    type RestaurantWorkspaceLinks,
+} from '@/components/admin/restaurants/restaurant-workspace-navigation';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
@@ -13,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 
 type Props = {
+    workspaceLinks?: RestaurantWorkspaceLinks;
     restaurant: {
         id: number;
         name: string;
@@ -37,6 +42,7 @@ type Props = {
 export default function RestaurantPublication({
     restaurant,
     readinessErrors,
+    workspaceLinks,
     history,
 }: Props) {
     return (
@@ -61,21 +67,17 @@ export default function RestaurantPublication({
                     Publishing requires current acceptable evidence and
                     established Philippine geographic eligibility.
                 </p>
+                <RestaurantWorkspaceNavigation
+                    links={workspaceLinks}
+                    current="publication"
+                />
+                {restaurant.publication_status !== 'draft' && (
+                    <p className="text-sm text-muted-foreground">
+                        Restaurant details can be edited only in a private
+                        draft.
+                    </p>
+                )}
                 <div className="flex flex-wrap gap-4">
-                    <Link
-                        href={`/admin/restaurants/${restaurant.id}/evidence`}
-                        className="inline-flex min-h-11 items-center underline"
-                    >
-                        Review private halal evidence
-                    </Link>
-                    {restaurant.publication_status === 'draft' && (
-                        <Link
-                            href={`/admin/restaurants/${restaurant.id}/edit`}
-                            className="inline-flex min-h-11 items-center underline"
-                        >
-                            Edit private draft
-                        </Link>
-                    )}
                     {restaurant.publication_status === 'published' &&
                         Object.keys(readinessErrors).length === 0 && (
                             <Link
@@ -97,7 +99,32 @@ export default function RestaurantPublication({
                         <ul className="list-inside list-disc space-y-2 text-sm">
                             {Object.entries(readinessErrors).map(
                                 ([key, message]) => (
-                                    <li key={key}>{message}</li>
+                                    <li key={key}>
+                                        {message}{' '}
+                                        {key === 'halal_evidence' &&
+                                        workspaceLinks?.evidence ? (
+                                            <Link
+                                                href={workspaceLinks.evidence}
+                                                className="font-semibold text-emerald-700 underline dark:text-emerald-400"
+                                            >
+                                                Review halal evidence
+                                            </Link>
+                                        ) : [
+                                              'place',
+                                              'country_code',
+                                              'locality_code',
+                                              'coordinates',
+                                              'geography',
+                                          ].includes(key) &&
+                                          workspaceLinks?.details ? (
+                                            <Link
+                                                href={workspaceLinks.details}
+                                                className="font-semibold text-emerald-700 underline dark:text-emerald-400"
+                                            >
+                                                Review restaurant details
+                                            </Link>
+                                        ) : null}
+                                    </li>
                                 ),
                             )}
                         </ul>

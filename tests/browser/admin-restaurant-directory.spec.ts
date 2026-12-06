@@ -21,6 +21,7 @@ type Restaurant = {
     city: string;
     publication_status: PublicationStatus;
     cover_photo_url: string | null;
+    publication_url?: string | null;
 };
 
 // Sixteen drafts allow us to test pagination.
@@ -2834,3 +2835,78 @@ test('UX-003 rejects same-origin blob URLs for all pagination destinations', asy
     ).toBeVisible();
     expect(mock.requests).toHaveLength(0);
 });
+
+for (const appearance of ['light', 'dark'] as const) {
+    for (const width of [320, 768, 1280]) {
+        test(`UAT-F01 explicit publication actions in ${appearance} at ${width}px`, async ({
+            page,
+        }, testInfo) => {
+            await page.addInitScript(
+                (mode) => localStorage.setItem('appearance', mode),
+                appearance,
+            );
+            await page.setViewportSize({ width, height: 1000 });
+            const records: Restaurant[] = [
+                'draft',
+                'published',
+                'archived',
+            ].map((status, index) => ({
+                id: index + 100,
+                name: `Navigation ${status}`,
+                city: 'City of Iligan',
+                publication_status: status as PublicationStatus,
+                publication_url: `/admin/restaurants/${index + 100}/publication`,
+                cover_photo_url: null,
+            }));
+            records.push({
+                id: 200,
+                name: 'Restricted publication',
+                city: 'City of Iligan',
+                publication_status: 'draft',
+                publication_url: null,
+                cover_photo_url: null,
+            });
+            await mockDirectory(page, { records });
+            for (const restaurant of records.slice(0, 3)) {
+                const action = page.getByRole('link', {
+                    name: `Review publication for ${restaurant.name}`,
+                    exact: true,
+                });
+                await expect(action).toBeVisible();
+                await expect(action).toHaveAttribute(
+                    'href',
+                    restaurant.publication_url!,
+                );
+                await expect(action).toContainText('Review publication');
+                await expect(action).toHaveCSS('min-height', '44px');
+            }
+            await page.screenshot({
+                path: testInfo.outputPath('directory-publication-action.png'),
+                fullPage: true,
+            });
+            await expect(
+                page.getByRole('link', {
+                    name: 'Review publication for Restricted publication',
+                    exact: true,
+                }),
+            ).toHaveCount(0);
+            await expect(
+                page.getByRole('link', {
+                    name: 'Edit Navigation published',
+                    exact: true,
+                }),
+            ).toHaveCount(0);
+            await expect(
+                page.getByRole('link', {
+                    name: 'Edit Navigation archived',
+                    exact: true,
+                }),
+            ).toHaveCount(0);
+            expect(
+                await page.evaluate(
+                    () => document.documentElement.scrollWidth <= innerWidth,
+                ),
+            ).toBe(true);
+        });
+    }
+}

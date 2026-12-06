@@ -12,6 +12,7 @@ use App\Services\Maps\MapPresentation;
 use App\Services\RestaurantClassification;
 use App\Services\RestaurantPhotoStorage;
 use App\Support\PhilippineLocalityDirectory;
+use App\Support\RestaurantWorkspaceNavigation;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -244,6 +245,7 @@ class RestaurantDraftController extends Controller
         $detail = $place->restaurantDetail;
 
         return Inertia::render('admin/restaurants/edit', [
+            'workspaceLinks' => RestaurantWorkspaceNavigation::links($place),
             'map' => app(MapPresentation::class)->configured(),
             'provinces' => app(PhilippineLocalityDirectory::class)->provinces(),
             ...app(RestaurantClassification::class)->options(),

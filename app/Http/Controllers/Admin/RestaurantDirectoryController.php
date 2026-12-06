@@ -51,7 +51,7 @@ class RestaurantDirectoryController extends Controller
                 return [
                     'id' => $place->id,
                     'name' => $place->name,
-                    'publication_url' => $request->user()->can('places.publish') ? route('admin.restaurants.publication.show', $place) : null,
+                    'publication_url' => $request->user()->can('publish', $place) ? route('admin.restaurants.publication.show', $place) : null,
                     'city' => $place->city,
                     'publication_status' => $place->publication_status,
                     'effective_halal_status' => ! $place->getAttribute('has_current_evidence') ? 'unknown' : ($place->getAttribute('has_current_certification') ? 'verified_certification' : 'self_declared'),

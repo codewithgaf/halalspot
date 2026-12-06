@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\RestaurantLifecycleRequest;
 use App\Models\Place;
 use App\Services\Places\PublicationReadiness;
 use App\Services\Places\RestaurantLifecycle;
+use App\Support\RestaurantWorkspaceNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -21,6 +22,7 @@ class RestaurantLifecycleController extends Controller
         abort_unless($place->place_type === Place::TYPE_RESTAURANT, 404);
 
         return Inertia::render('admin/restaurants/publication', [
+            'workspaceLinks' => RestaurantWorkspaceNavigation::links($place),
             'restaurant' => $place->only(['id', 'name', 'slug', 'publication_status', 'lifecycle_revision']),
             'readinessErrors' => $readiness->errors($place),
             'history' => DB::table('place_lifecycle_audits')->where('place_id', $place->id)->orderByDesc('id')

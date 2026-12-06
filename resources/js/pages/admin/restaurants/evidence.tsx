@@ -1,3 +1,7 @@
+import {
+    RestaurantWorkspaceNavigation,
+    type RestaurantWorkspaceLinks,
+} from '@/components/admin/restaurants/restaurant-workspace-navigation';
 import { Head, Link } from '@inertiajs/react';
 import { EvidenceSubmission } from '@/components/admin/restaurants/evidence-submission';
 import {
@@ -6,6 +10,7 @@ import {
 } from '@/components/admin/restaurants/evidence-review';
 
 type Props = {
+    workspaceLinks?: RestaurantWorkspaceLinks;
     restaurant: {
         id: number;
         name: string;
@@ -62,6 +67,10 @@ export default function RestaurantEvidence(props: Props) {
                         not establish verified status.
                     </p>
                 </header>
+                <RestaurantWorkspaceNavigation
+                    links={props.workspaceLinks}
+                    current="evidence"
+                />
                 {!props.approvalEnabled && (
                     <p
                         role="status"
