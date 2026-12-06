@@ -1,8 +1,27 @@
 # HAL-01 verification SOP draft
 
-Original draft v1; founder decisions approving and extending DEP-02/03 are recorded in founder-decision-dep02-dep03.md and take precedence. Qualified advisory review remains required before production. No real issuer is accepted by this document. HalalSpot reviews evidence and never issues certificates.
+Active administrative policy: HAL-CR-002 v1 below. The original draft context is retained explicitly as historical qualified/declaration policy; its accreditation/advisory statements are not additional requirements for administrative certificate-document acceptance.
 
-## Proposed procedure
+Historical draft context (preserved):
+
+> Original draft v1; founder decisions approving and extending DEP-02/03 are recorded in founder-decision-dep02-dep03.md and take precedence. Qualified advisory review remains required before production. No real issuer is accepted by this document. HalalSpot reviews evidence and never issues certificates.
+
+## HAL-CR-002 v1 administrative document-review supplement — approved 2026-12-06
+
+This supplement and requirements-amendment-003-hal-cr-002.md supersede conflicting MVP onboarding requirements below. The historical qualified-verification procedure is preserved for separate qualified use; it is not a mandatory accreditation workflow for administrative acceptance. Accreditation competence and substantive religious verification are outside the founder's administrative-review responsibility. No real grant or evidence approval is recorded by this SOP.
+
+1. Finish restaurant identity/location edits before intake. Preserve prior invalidated submissions. Search the database issuer directory by name/abbreviation; an authorized reference manager can register a missing organization without accreditation data. Inclusion is not accreditation. Suspended/inactive references remain restricted.
+2. Collect the existing redacted document/provenance/branch/reference/issuance/valid-from/printed-expiry fields, limited to PDF/JPEG/PNG/WebP and 5 MiB. Never invent missing data. Private submission alone remains unknown/unaccepted.
+3. An active administrator with completed MFA and explicit `halal-evidence.review` opens the private document and confirms all eight criteria: readable/complete document; identifiable issuer; matching reference; matching restaurant identity/branch address; matching entered/printed dates; current validity and no known suspension/revocation; sufficient documented source/provenance; no evident unresolved inconsistency or material concern.
+4. If complete and consistent, record **Accept certificate documentation** (`document_accepted`) with private reason/source. This establishes administrative documentation consistency only. It does not establish authenticity, accreditation, competence, religious compliance or independent verification. Inadequate/suspicious/inconsistent documents require rejection/correction; known revocation/fraud should be recorded as a certificate restriction. No new acceptance can override a restriction.
+5. The append-only record retains reviewer, timestamp, policy version, checklist, immutable evidence ID/document hash, issuer generation and a reassessment deadline capped at the printed expiry and 180 inclusive Manila days. Do not edit a document/decision in place. Corrections and renewals need new submissions; an existing terminal record cannot be reapproved.
+6. The effective classification is **Halal certificate provided**, with the exact disclosure in HAL-CR-002. Qualified `approved` decisions still use the original issuer/source/date/generation rules and `certifications.verify`. Administrative reviewers cannot issue those decisions or alter an existing qualified approval. Neither permission is granted to default roles.
+7. Publication still needs complete restaurant data and genuine current authoritative geographic proof. Identity/location changes permanently invalidate evidence and geography; A → B → A cannot revive them. Every public request rechecks validity, scope, policy, version and restrictions. Known certificate suspension/revocation blocks document-only fallback even through another upload. A genuinely different permitted document needs a separate valid decision.
+8. Review renewals through `/admin/halal-attention`; no automatic emails are implied. Declaration acceptance remains disabled until qualified advisory approval. Existing privacy/retention controls and private no-store downloads are preserved. Public summaries omit certificate references, document URLs/paths, review notes/identities and personal fields.
+
+See hal-cr-002-operations.md for deliberate founder appointment, installation and Seafood Tail onboarding steps. No real issuer activation, accreditation assessment or religious assurance is required from the founder for this documentation-only pathway.
+
+## Original proposed qualified-verification procedure (preserved for qualified use)
 
 1. Intake only a redacted PDF/JPEG/PNG/WebP (maximum 5 MiB) concerning the actual establishment. No identity-document uploads. Record source/provenance, establishment/branch scope and explicit validity dates. Declarations also record signatory name, authority/capacity and declaration date. Do not collect unnecessary personal contact details.
 2. Submit a new immutable record for corrections/renewals; preserve earlier evidence and decisions. Scope binds current establishment name, street/locality/province/country and coordinates. A location/identity change requires fresh assessment; cosmetic description/photo/category changes do not.

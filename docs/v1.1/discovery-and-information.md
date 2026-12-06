@@ -9,3 +9,12 @@ Public eligibility is the shared stage-2 query. Public photos reuse the same str
 The public evidence summary shows only issuer where applicable, review date, document expiry and required reassessment. Declaration validity is capped by acceptance/reassessment rather than displaying a later claimed document expiry as continued eligibility. Signatory identity, source correspondence, certificate files and internal decisions remain private. Missing optional contact/opening-hour/menu data is omitted rather than fabricated. Detail Saved Places actions reuse existing account/guest handling.
 
 Location selection now uses actual recognized localities. The former radius/current-area UI held local placeholder state without filtering the database; unsupported radius filtering is removed under the approved DIS-01 requirements. Explicit geolocation still handles permission/failure states, but no reverse-geocoding provider is approved, so successful permission receives a truthful manual-city fallback without transmitting or persisting the position. Directions geolocation/origin behavior is a separate MAP-01 integration.
+
+## HAL-CR-002 public classification definitions — 2026-12-06
+
+- `verified_certification`: a current qualified approval satisfying the original approved issuer/source/epoch rules. No administrative decision is relabeled as verified.
+- `certificate_provided`: separate current administrative acceptance of consistent certificate documentation. Label **Halal certificate provided**. Disclosure: **Based on submitted documentation. HalalSpot has not independently verified the certificate's authenticity or the issuer's accreditation.** Cards, details and filters use the same classification.
+- `self_declared`: separately accepted, current declaration only while its qualified-advisory policy gate is enabled; it remains disabled by default.
+- `unknown`: no acceptable current evidence; not publicly eligible.
+
+Effective precedence is qualified certification, certificate provided, declaration. Filters select that effective class, so a stronger listing does not also appear as a weaker class. Public summaries continue to omit uploaded files, private provenance/notes, certificate references and personal information. Marketing describes evidence behind listings without promising all listings have independently verified certification. Eligibility, not the stored publication switch alone, controls public profiles/photos/Saved Places/maps/directions.
