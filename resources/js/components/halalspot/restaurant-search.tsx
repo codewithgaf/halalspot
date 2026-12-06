@@ -10,7 +10,7 @@ export default function RestaurantSearch({
     onSearch,
     appliedQuery,
 }: RestaurantSearchProps) {
-    const [query, setQuery] = useState('');
+    const [query, setQuery] = useState(appliedQuery);
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();

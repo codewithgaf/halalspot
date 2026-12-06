@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
+    await page.request.get('/?locality=all');
     await page.goto('/');
 });
 
@@ -32,16 +33,22 @@ test('draft and archived restaurants are excluded from public discovery', async 
     await expect(page.getByText('Archived Restaurant')).toHaveCount(0);
 });
 
-test('published restaurants do not imply halal certification', async ({
+test('accepted certificate evidence supplies the correct public classification', async ({
     page,
 }) => {
     const results = page.getByRole('region', {
         name: 'Restaurant results',
     });
 
-    await expect(results.getByText('Verified certification')).toHaveCount(0);
+    await expect(
+        results
+            .getByRole('article')
+            .getByText('Verified Certification', { exact: true }),
+    ).toHaveCount(3);
 
-    await expect(results.getByText('Self-declared halal')).toHaveCount(0);
+    await expect(
+        results.getByRole('article').getByText('Self-declared halal'),
+    ).toHaveCount(0);
 });
 
 test('published restaurant cards remain visible on mobile', async ({

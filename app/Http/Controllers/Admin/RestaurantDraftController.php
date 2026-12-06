@@ -3,12 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ConfirmRestaurantLocationRequest;
 use App\Http\Requests\Admin\StoreRestaurantDraftRequest;
 use App\Http\Requests\Admin\UpdateRestaurantDraftRequest;
 use App\Models\Place;
+use App\Services\Geography\VerifyRestaurantGeography;
+use App\Services\Halal\RestaurantEvidenceWorkflow;
+use App\Services\Maps\MapPresentation;
 use App\Services\RestaurantClassification;
 use App\Services\RestaurantPhotoStorage;
 use App\Support\PhilippineLocalityDirectory;
+use App\Support\RestaurantWorkspaceNavigation;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,6 +56,7 @@ class RestaurantDraftController extends Controller
         $place->city = $validated['city'];
         $place->slug = $slug;
         $place->country_code = 'PH';
+        $place->locality_code = $validated['locality_code'] ?? null;
 
         // Optional restaurant details.
         $place->description = $validated['description'] ?? null;
@@ -140,6 +146,7 @@ class RestaurantDraftController extends Controller
         );
 
         return Inertia::render('admin/restaurants/create', [
+            'map' => app(MapPresentation::class)->configured(),
             'provinces' => $directory->provinces(),
             ...app(RestaurantClassification::class)->options(),
         ]);
@@ -149,7 +156,7 @@ class RestaurantDraftController extends Controller
     {
         $validated = $request->validated();
 
-        DB::transaction(function () use ($place, $validated): void {
+        DB::transaction(function () use ($place, $validated, $request): void {
             // Reload and lock the current database record.
             $draft = Place::query()
                 ->restaurants()
@@ -165,6 +172,16 @@ class RestaurantDraftController extends Controller
                 'Only restaurant drafts can be edited.'
             );
 
+            if (array_key_exists('locality_code', $validated)) {
+                $locality = app(PhilippineLocalityDirectory::class)->find($validated['locality_code'] ?? '');
+                $draft->locality_code = $locality['code'] ?? null;
+                if ($locality !== null) {
+                    $validated['city'] = $locality['name'];
+                    $validated['province'] = $locality['province'];
+                }
+            } elseif (array_key_exists('city', $validated) && $validated['city'] !== $draft->city) {
+                $draft->locality_code = null;
+            }
             $draft->name = $validated['name'];
 
             if (array_key_exists('city', $validated)) {
@@ -189,6 +206,12 @@ class RestaurantDraftController extends Controller
             }
 
             $draft->save();
+            if ($draft->wasChanged('trust_scope_fingerprint')) {
+                $draft->lifecycle_revision++;
+                $draft->save();
+                app(VerifyRestaurantGeography::class)->invalidateSuperseded($draft, $request->user());
+            }
+            app(RestaurantEvidenceWorkflow::class)->invalidateChangedScope($draft, $request->user());
             app(RestaurantClassification::class)->apply($draft, $validated);
         });
 
@@ -225,12 +248,26 @@ class RestaurantDraftController extends Controller
         $detail = $place->restaurantDetail;
 
         return Inertia::render('admin/restaurants/edit', [
+            'canConfirmLocation' => $request->user()->can('confirmLocation', $place),
+            'locationReadiness' => app(VerifyRestaurantGeography::class)->state($place),
+            'locationHistory' => DB::table('place_geographic_verifications')->where('place_id', $place->id)
+                ->orderByDesc('id')->paginate(5, ['id', 'confirmed_by', 'confirmation_method', 'confirmation_decision', 'source_key', 'source_version', 'source_reference', 'location_snapshot', 'scope_fingerprint', 'verified_at', 'expires_at', 'invalidated_at', 'invalidated_by'])
+                ->through(fn ($proof): array => [...(array) $proof, 'location_snapshot' => $proof->location_snapshot === null ? null : json_decode($proof->location_snapshot, true, flags: JSON_THROW_ON_ERROR)]),
+            'workspaceLinks' => RestaurantWorkspaceNavigation::links($place),
+            'map' => app(MapPresentation::class)->configured(),
+            'provinces' => app(PhilippineLocalityDirectory::class)->provinces(),
             ...app(RestaurantClassification::class)->options(),
             'restaurant' => [
                 'id' => $place->id,
+                'lifecycle_revision' => $place->lifecycle_revision,
+                'trust_scope_fingerprint' => $place->trust_scope_fingerprint,
                 'name' => $place->name,
                 'city' => $place->city,
                 'province' => $place->province,
+                'locality_code' => $place->locality_code,
+                'locality' => $place->locality_code ? app(PhilippineLocalityDirectory::class)->find($place->locality_code) : null,
+                'latitude' => $place->latitude,
+                'longitude' => $place->longitude,
                 'description' => $place->description,
                 'address' => $place->address,
                 'restaurant_category_id' => $detail?->restaurant_category_id,
@@ -254,6 +291,14 @@ class RestaurantDraftController extends Controller
                     ->all(),
             ],
         ]);
+    }
+
+    public function confirmLocation(ConfirmRestaurantLocationRequest $request, Place $place, VerifyRestaurantGeography $geography): RedirectResponse
+    {
+        $geography->confirm($request->user(), $place, $request->validated());
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved restaurant location confirmed. Halal documentation is unchanged.']);
+
+        return to_route('admin.restaurants.edit', $place);
     }
 
     /**

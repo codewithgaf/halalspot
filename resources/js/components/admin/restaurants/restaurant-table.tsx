@@ -1,3 +1,6 @@
+import { RestaurantPublicationAction } from './restaurant-publication-action';
+import { RestaurantHalalStatus } from './restaurant-halal-status';
+import { Link } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
 import { RestaurantPhotoThumbnail } from './restaurant-photo-thumbnail';
 import { RestaurantDraftAction } from './restaurant-draft-action';
@@ -32,7 +35,7 @@ export function RestaurantTable({ restaurants }: Props) {
 
                         <th
                             scope="col"
-                            className="w-40 px-4 py-3 text-right text-xs font-semibold text-slate-600 dark:text-slate-300"
+                            className="w-56 px-4 py-3 text-right text-xs font-semibold text-slate-600 dark:text-slate-300"
                         >
                             Actions
                         </th>
@@ -55,7 +58,18 @@ export function RestaurantTable({ restaurants }: Props) {
 
                                     <div className="min-w-0">
                                         <p className="font-semibold wrap-anywhere text-slate-900 dark:text-white">
-                                            {restaurant.name}
+                                            {restaurant.publication_url ? (
+                                                <Link
+                                                    href={
+                                                        restaurant.publication_url
+                                                    }
+                                                    className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-emerald-500"
+                                                >
+                                                    {restaurant.name}
+                                                </Link>
+                                            ) : (
+                                                restaurant.name
+                                            )}
                                         </p>
 
                                         <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
@@ -77,12 +91,24 @@ export function RestaurantTable({ restaurants }: Props) {
                                 <RestaurantPublicationStatus
                                     status={restaurant.publication_status}
                                 />
+                                {restaurant.effective_halal_status && (
+                                    <RestaurantHalalStatus
+                                        status={
+                                            restaurant.effective_halal_status
+                                        }
+                                    />
+                                )}
                             </td>
 
                             <td className="px-4 py-3 text-right">
-                                <RestaurantDraftAction
-                                    restaurant={restaurant}
-                                />
+                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                    <RestaurantPublicationAction
+                                        restaurant={restaurant}
+                                    />
+                                    <RestaurantDraftAction
+                                        restaurant={restaurant}
+                                    />
+                                </div>
                             </td>
                         </tr>
                     ))}

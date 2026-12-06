@@ -1,3 +1,4 @@
+import { CERTIFICATE_PROVIDED_DISCLOSURE } from './halal-classification';
 import { Heart, MapPin, UtensilsCrossed } from 'lucide-react';
 import type { Restaurant } from '@/types/halalspot/restaurant';
 
@@ -7,6 +8,7 @@ type RestaurantCardProps = {
 };
 
 const HALAL_BADGE_STYLES = {
+    certificate_provided: 'border-amber-200 bg-amber-50 text-amber-800',
     verified_certification: 'border-green-200 bg-green-50 text-green-800',
     self_declared: 'border-amber-200 bg-amber-50 text-amber-800',
     unknown: 'border-gray-200 bg-gray-100 text-gray-700',
@@ -14,6 +16,7 @@ const HALAL_BADGE_STYLES = {
 
 const HALAL_BADGE_LABELS = {
     verified_certification: 'Verified certification',
+    certificate_provided: 'Halal certificate provided',
     self_declared: 'Self-declared halal',
     unknown: 'Unknown status',
 } as const;
@@ -77,6 +80,11 @@ export default function RestaurantCard({
                     {badgeLabel}
                 </span>
 
+                {restaurant.halalStatus === 'certificate_provided' && (
+                    <p className="text-sm text-muted-foreground">
+                        {CERTIFICATE_PROVIDED_DISCLOSURE}
+                    </p>
+                )}
                 <p className="text-sm leading-6 text-muted-foreground">
                     {restaurant.description}
                 </p>

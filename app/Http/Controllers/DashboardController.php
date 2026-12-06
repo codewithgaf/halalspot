@@ -17,7 +17,7 @@ class DashboardController extends Controller
         $savedPlacesCount = $user
             ->savedPlaces()
             ->where('places.place_type', Place::TYPE_RESTAURANT)
-            ->where('places.publication_status', 'published')
+            ->publiclyEligible()
             ->count();
 
         // Retrieve the three most recently saved
@@ -25,7 +25,7 @@ class DashboardController extends Controller
         $recentSavedPlaces = $user
             ->savedPlaces()
             ->where('places.place_type', Place::TYPE_RESTAURANT)
-            ->where('places.publication_status', 'published')
+            ->publiclyEligible()
             ->orderByPivot('created_at', 'desc')
             ->limit(3)
             ->get([

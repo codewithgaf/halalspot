@@ -24,8 +24,12 @@ class RolePermissionSeeder extends Seeder
             'places.create',
             'places.update',
             'places.publish',
+            'places.confirm-location',
             'roles.manage',
             'certifications.verify',
+            'halal-evidence.review',
+            'halal-issuers.manage-reference',
+            'certification-issuers.manage',
         ];
 
         foreach ($permissions as $permission) {

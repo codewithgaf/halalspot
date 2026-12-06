@@ -3,6 +3,7 @@
 use App\Models\Place;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\EligibleRestaurant;
 
 test('guests cannot access the private saved places page', function () {
     $this->get('/account/saved-places')
@@ -49,6 +50,7 @@ test('users see only their own published saved places', function () {
             'publication_status' => 'published',
             'published_at' => now(),
         ])->save();
+        EligibleRestaurant::prepare($place);
     }
 
     // Each user saves a different restaurant.
@@ -89,6 +91,7 @@ test('private saved places page excludes draft and archived restaurants', functi
                 ? now()
                 : null,
         ])->save();
+        EligibleRestaurant::prepare($place);
 
         $user->savedPlaces()->attach($place->id);
     }
@@ -137,6 +140,7 @@ test('private saved places are ordered newest first', function () {
             'publication_status' => 'published',
             'published_at' => now(),
         ])->save();
+        EligibleRestaurant::prepare($place);
 
         $savedAt = now()->subDays(3 - $i);
 

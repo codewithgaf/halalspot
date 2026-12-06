@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Place;
+use App\Services\Halal\EffectiveHalalStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -31,23 +32,24 @@ class RestaurantDirectoryController extends Controller
         $search = trim($validated['search'] ?? '');
         $status = $validated['status'] ?? null;
 
-        $restaurants = Place::query()
-            ->restaurants()
-            ->select(['id', 'name', 'city', 'publication_status'])
+        $halalStatus = app(EffectiveHalalStatus::class);
+        $restaurants = $halalStatus->withStatus(Place::query()->restaurants()->select(['id', 'name', 'city', 'publication_status']))
             ->with(['photos' => fn ($query) => $query->where('is_cover', true)])
             ->when($search !== '', fn (Builder $query) => $this->applySearch($query, $search))
             ->when($status !== null, fn (Builder $query) => $query->where('publication_status', $status))
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString()
-            ->through(function (Place $place): array {
+            ->through(function (Place $place) use ($request, $halalStatus): array {
                 $cover = $place->photos->first();
 
                 return [
                     'id' => $place->id,
                     'name' => $place->name,
+                    'publication_url' => $request->user()->can('publish', $place) ? route('admin.restaurants.publication.show', $place) : null,
                     'city' => $place->city,
                     'publication_status' => $place->publication_status,
+                    'effective_halal_status' => $halalStatus->fromLoaded($place),
                     'cover_photo_url' => $cover
                         ? route('admin.places.photos.show', [
                             'place' => $place->id,
@@ -80,6 +82,7 @@ class RestaurantDirectoryController extends Controller
 
         return Inertia::render('admin/restaurants/index', [
             'restaurants' => $restaurants,
+            'canReviewReports' => $request->user()->can('reviewReports', Place::class),
             'filters' => [
                 'search' => $search,
                 'status' => $status,

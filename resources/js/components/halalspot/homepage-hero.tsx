@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { ArrowUpRight, Layers3, MapPin } from 'lucide-react';
 import PageContainer from '@/components/halalspot/page-container';
 import RestaurantSearch from '@/components/halalspot/restaurant-search';
@@ -12,6 +12,11 @@ export default function HomepageHero({
     appliedQuery,
     onSearch,
 }: HomepageHeroProps) {
+    const { discoveryLocation } = usePage<{
+        discoveryLocation?: { name: string } | null;
+    }>().props;
+    const locationName = discoveryLocation?.name ?? 'The Philippines';
+
     return (
         <section
             aria-labelledby="hero-heading"
@@ -49,7 +54,7 @@ export default function HomepageHero({
                                 aria-hidden="true"
                                 className="size-3.5 shrink-0"
                             />
-                            <span>Iligan City, Philippines</span>
+                            <span>{locationName}, Philippines</span>
                         </div>
 
                         {/* Heading */}
@@ -65,8 +70,8 @@ export default function HomepageHero({
 
                         {/* Supporting description */}
                         <p className="mt-5 max-w-lg text-sm leading-6 text-[#e6eee6] sm:text-base">
-                            Explore places to eat in Iligan and see the evidence
-                            behind each listing.
+                            Explore places to eat across the Philippines and see
+                            the evidence behind each listing.
                         </p>
 
                         {/* Existing accessible search functionality */}

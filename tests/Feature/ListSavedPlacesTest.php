@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Place;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\EligibleRestaurant;
 use Tests\TestCase;
 
 class ListSavedPlacesTest extends TestCase
@@ -28,6 +29,8 @@ class ListSavedPlacesTest extends TestCase
             'publication_status' => $status,
             'published_at' => now(),
         ])->save();
+
+        EligibleRestaurant::prepare($place);
 
         return $place;
     }

@@ -1,5 +1,14 @@
+import {
+    RestaurantWorkspaceNavigation,
+    type RestaurantWorkspaceLinks,
+} from '@/components/admin/restaurants/restaurant-workspace-navigation';
+import type { MapPresentation } from '@/types/halalspot/directions';
 import { Head, Link } from '@inertiajs/react';
 import { useRef, useState } from 'react';
+import {
+    RestaurantLocationConfirmation,
+    type LocationConfirmationProps,
+} from '@/components/admin/restaurants/restaurant-location-confirmation';
 import type { ClassificationOption } from '@/components/admin/restaurants/restaurant-classification-section';
 import { ArrowLeft, LockKeyhole } from 'lucide-react';
 import {
@@ -8,18 +17,30 @@ import {
 } from '@/components/admin/restaurants/restaurant-edit-form';
 
 type Props = {
+    workspaceLinks?: RestaurantWorkspaceLinks;
+    map?: MapPresentation | null;
     restaurant: EditableRestaurant;
     cuisines: ClassificationOption[];
     restaurantCategories: ClassificationOption[];
-};
+} & Partial<LocationConfirmationProps>;
 
 export default function EditRestaurant(props: Props) {
     return <EditWorkspace key={props.restaurant.id} {...props} />;
 }
 
-function EditWorkspace({ restaurant, cuisines, restaurantCategories }: Props) {
+function EditWorkspace({
+    restaurant,
+    cuisines,
+    restaurantCategories,
+    map,
+    workspaceLinks,
+    canConfirmLocation = false,
+    locationReadiness,
+    locationHistory,
+}: Props) {
     const navigationBlocked = useRef(false);
     const [busy, setBusy] = useState(false);
+    const [dirty, setDirty] = useState(false);
     return (
         <>
             <Head title={`Admin · Edit ${restaurant.name}`} />
@@ -62,15 +83,58 @@ function EditWorkspace({ restaurant, cuisines, restaurantCategories }: Props) {
                     </div>
                 </header>
 
+                <RestaurantWorkspaceNavigation
+                    links={workspaceLinks}
+                    current="details"
+                    busy={busy}
+                    onNavigate={(event) => {
+                        if (navigationBlocked.current) event.preventDefault();
+                    }}
+                />
+
+                {locationReadiness && (
+                    <div className="space-y-2 rounded-xl border bg-background p-4 text-sm">
+                        <p>{locationReadiness.message}</p>
+                        <a
+                            href="#location-confirmation-heading"
+                            aria-disabled={busy}
+                            onClick={(event) => {
+                                if (navigationBlocked.current)
+                                    event.preventDefault();
+                            }}
+                            className="inline-flex min-h-11 items-center font-semibold text-emerald-700 underline dark:text-emerald-400"
+                        >
+                            Review location confirmation
+                        </a>
+                    </div>
+                )}
                 <RestaurantEditForm
+                    map={map}
                     restaurant={restaurant}
                     cuisines={cuisines}
                     categories={restaurantCategories}
+                    externalBusy={busy}
+                    onDirtyChange={setDirty}
                     onBusyChange={(value) => {
                         navigationBlocked.current = value;
                         setBusy(value);
                     }}
                 />
+                {locationReadiness && locationHistory && (
+                    <RestaurantLocationConfirmation
+                        key={`${restaurant.id}-${restaurant.lifecycle_revision}`}
+                        restaurant={restaurant}
+                        canConfirmLocation={canConfirmLocation}
+                        locationReadiness={locationReadiness}
+                        locationHistory={locationHistory}
+                        busy={busy}
+                        dirty={dirty}
+                        onBusyChange={(value) => {
+                            navigationBlocked.current = value;
+                            setBusy(value);
+                        }}
+                    />
+                )}
             </div>
         </>
     );

@@ -1,3 +1,5 @@
+import { RestaurantLocationPicker } from './restaurant-location-picker';
+import type { MapPresentation } from '@/types/halalspot/directions';
 import { Link, useForm } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
 import {
@@ -27,6 +29,7 @@ const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const ALLOWED_PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 type RestaurantCreateFormProps = {
+    map?: MapPresentation | null;
     provinces: string[];
     cuisines: ClassificationOption[];
     categories: ClassificationOption[];
@@ -40,11 +43,14 @@ type RestaurantFormData = {
     description: string;
     locality_code: string;
     address: string;
+    latitude: string;
+    longitude: string;
     photos: File[];
     cover_photo_index: number | null;
 };
 
 export function RestaurantCreateForm({
+    map = null,
     provinces,
     cuisines,
     categories,
@@ -57,6 +63,8 @@ export function RestaurantCreateForm({
         description: '',
         locality_code: '',
         address: '',
+        latitude: '',
+        longitude: '',
         photos: [],
         cover_photo_index: null,
     });
@@ -396,10 +404,21 @@ export function RestaurantCreateForm({
                         )}
                     </div>
 
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
-                        Map location selection will be available in a later
-                        update.
-                    </p>
+                    <RestaurantLocationPicker
+                        map={map}
+                        latitude={form.data.latitude}
+                        longitude={form.data.longitude}
+                        disabled={form.processing}
+                        errors={form.errors}
+                        onChange={(latitude, longitude) => {
+                            form.setData((data) => ({
+                                ...data,
+                                latitude,
+                                longitude,
+                            }));
+                            form.clearErrors('latitude', 'longitude');
+                        }}
+                    />
                 </section>
 
                 <RestaurantPhotosSection

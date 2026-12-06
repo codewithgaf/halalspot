@@ -10,11 +10,11 @@ use Illuminate\Validation\ValidationException;
 
 class PublishPlace
 {
-    public function publish(User $actor, Place $place): Place
+    public function publish(User $actor, Place $place, string $reason = 'Explicit authorized restaurant publication.'): Place
     {
         Gate::forUser($actor)->authorize('publish', $place);
 
-        return DB::transaction(function () use ($place): Place {
+        return DB::transaction(function () use ($place, $actor, $reason): Place {
             // Use the latest persisted state.
             $place = Place::query()
                 ->whereKey($place->getKey())
@@ -29,32 +29,27 @@ class PublishPlace
                 ]);
             }
 
-            // Publishing an already-published place is a no-op.
-            if ($place->publication_status === 'published') {
-                return $place;
-            }
-
             // Archived places require a separate restoration workflow.
-            if ($place->publication_status !== 'draft') {
+            if (! in_array($place->publication_status, ['draft', 'published'], true)) {
                 throw ValidationException::withMessages([
                     'publication_status' => 'Only draft places can be published.',
                 ]);
             }
 
-            // A place must have a usable location.
-            if (
-                blank($place->address)
-                || $place->latitude === null
-                || $place->longitude === null
-            ) {
-                throw ValidationException::withMessages([
-                    'place' => 'A place requires an address and coordinates before publication.',
-                ]);
+            Gate::forUser($actor->fresh())->authorize('publish', $place);
+            $errors = app(PublicationReadiness::class)->errors($place, true);
+            if ($errors !== []) {
+                throw ValidationException::withMessages($errors);
+            }
+            if ($place->publication_status === 'published') {
+                return $place;
             }
 
             $place->publication_status = 'published';
             $place->published_at = now();
+            $place->lifecycle_revision++;
             $place->save();
+            app(RestaurantLifecycle::class)->audit($actor, $place, 'publish', 'draft', $reason);
 
             return $place->refresh();
         });

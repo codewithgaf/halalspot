@@ -2,6 +2,7 @@
 
 use App\Models\Place;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\EligibleRestaurant;
 
 it('shows a published restaurant detail page to a guest', function () {
     $place = Place::create([
@@ -18,6 +19,7 @@ it('shows a published restaurant detail page to a guest', function () {
     $place->publication_status = 'published';
     $place->published_at = now();
     $place->save();
+    EligibleRestaurant::prepare($place);
 
     $this->get('/restaurants/sample-iligan-restaurant')
         ->assertOk()
