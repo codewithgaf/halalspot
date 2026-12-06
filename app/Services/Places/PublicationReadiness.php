@@ -31,7 +31,7 @@ class PublicationReadiness
         $geographic = Place::query()->whereKey($place->id);
         app(PublicRestaurantEligibility::class)->applyGeography($geographic);
         if (! $geographic->exists() && ! ($verifyGeography && $errors === [] && app(VerifyRestaurantGeography::class)->verify($place))) {
-            $errors['geography'] = 'Coordinate-to-locality verification is missing or unavailable. Publication remains closed.';
+            $errors['geography'] = 'Location confirmation required. An authorized administrator must confirm the saved location from a reliable reference, or current approved provider proof must exist.';
         }
         if (app(EffectiveHalalStatus::class)->forPlace($place) === EffectiveHalalStatus::UNKNOWN) {
             $errors['halal_evidence'] = 'Acceptable current halal evidence and required reassessment are mandatory.';

@@ -1,5 +1,7 @@
 # DEP-01 follow-up and exact founder action
 
+Current amendment, 2026-12-07: **GEO-CR-001 Option B** accepts source-backed administrator location confirmation for MVP publication. Independent authoritative containment, PostGIS and boundary datasets are deferred. Follow requirements-amendment-004-geo-cr-001.md and geo-cr-001-operations.md. The previous research/dependency recommendations below are preserved as historical/future-provider context; they are no longer a mandatory MVP onboarding gate. Locality/address/coordinates, accountable review, expiry, permanent invalidation, halal requirements and synthetic production exclusion remain mandatory.
+
 Research refreshed 2026-12-05. No authoritative polygon adapter, manual bypass or synthetic production proof was added. The installed GeographicVerifier remains unavailable; publication stays closed without approved current proof. Private coordinate selection/editing works independently.
 
 - [PSA PSGC](https://psa.gov.ph/classification/psgc) provides administrative identifiers/revisions. The existing local directory is usable for recognized locality selection, not point containment.

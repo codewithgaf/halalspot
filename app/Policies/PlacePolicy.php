@@ -44,6 +44,14 @@ class PlacePolicy
             && $user->can('places.update');
     }
 
+    public function confirmLocation(User $user, Place $place): bool
+    {
+        return $user->account_status === 'active'
+            && $user->hasRole('administrator')
+            && $user->can('places.update')
+            && $user->can('places.confirm-location');
+    }
+
     public function reviewHalalEvidence(User $user, Place $place): bool
     {
         return $user->account_status === 'active'

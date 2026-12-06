@@ -25,6 +25,7 @@ type Props = {
         publication_status: 'draft' | 'published' | 'archived';
         lifecycle_revision: number;
     };
+    locationReadiness?: { state: string; message: string };
     evidenceReadiness?: { state: string; message: string };
     readinessErrors: Record<string, string>;
     history: {
@@ -44,6 +45,7 @@ export default function RestaurantPublication({
     restaurant,
     readinessErrors,
     evidenceReadiness,
+    locationReadiness,
     workspaceLinks,
     history,
 }: Props) {
@@ -66,8 +68,8 @@ export default function RestaurantPublication({
                 </p>
                 <p className="text-sm text-muted-foreground">
                     Publication and halal classification are separate.
-                    Publishing requires current acceptable evidence and
-                    established Philippine geographic eligibility.
+                    Publishing requires current acceptable evidence and current
+                    Philippine location confirmation or approved provider proof.
                 </p>
                 <RestaurantWorkspaceNavigation
                     links={workspaceLinks}
@@ -116,12 +118,13 @@ export default function RestaurantPublication({
                         </div>
                         <div>
                             <dt className="font-semibold">
-                                Geographic verification
+                                Location confirmation
                             </dt>
                             <dd>
-                                {readinessErrors.geography
-                                    ? 'Missing or unavailable — authoritative verification remains mandatory.'
-                                    : 'Current authoritative verification recorded.'}
+                                {locationReadiness?.message ??
+                                    (readinessErrors.geography
+                                        ? 'Location confirmation required.'
+                                        : 'Current location requirement satisfied.')}
                             </dd>
                         </div>
                         {evidenceReadiness && (

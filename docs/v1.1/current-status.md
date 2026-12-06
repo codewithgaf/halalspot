@@ -1,6 +1,6 @@
 # HalalSpot v1.1 — authoritative current status
 
-Updated 2026-12-06 (Asia/Manila). HAL-CR-002 is founder approved and takes precedence only for conflicting evidence/accreditation requirements: see requirements-amendment-003-hal-cr-002.md. Earlier decisions and verification records remain historical evidence. Geography and MAP-CR-001 are unchanged. UAT-F01 navigation is retained. The founder has authorized source review and local Git integration for HAL-CR-002 and UAT-F01; the local commit checkpoint is recorded in hal-cr-002-source-review.md. Push remains with the founder.
+Updated 2026-12-07 (Asia/Manila). Founder-approved GEO-CR-001 Option B supersedes only conflicting geographic publication requirements: see requirements-amendment-004-geo-cr-001.md. MVP publication may use documented administrator location confirmation; independent authoritative containment, PostGIS and boundary datasets are deferred. HAL-CR-002, MAP-CR-001 and UAT-F01 remain preserved. Historical approved documents/decisions are unchanged. The new GEO-CR-001 changes are uncommitted for founder review; no push, merge, deployment or Phase 5 action is authorized.
 
 ## Completed milestones
 
@@ -17,13 +17,15 @@ Updated 2026-12-06 (Asia/Manila). HAL-CR-002 is founder approved and takes prece
 
 ## Current checkpoint
 
-Branch: `feat/v1.1-publication-discovery-trust-maps`. Source review produced local implementation commits `5038a81` (UAT-F01 navigation) and `3b0a2fd` (HAL-CR-002, including qualified issuer-payload isolation). The documentation commit follows; use `git log -3 --oneline` for all three integration hashes. No push has been performed. Full source/security/migration findings and new focused results are in hal-cr-002-source-review.md.
+Branch: `feat/v1.1-publication-discovery-trust-maps`. Source review produced local implementation commits `5038a81` (UAT-F01 navigation) and `3b0a2fd` (HAL-CR-002, including qualified issuer-payload isolation). The documentation commit is `ccc6220`. The subsequent GEO-CR-001 work remains uncommitted. No push has been performed. Full source/security/migration findings and new focused results are in hal-cr-002-source-review.md.
 
 Historical earlier checkpoint: Branch: `feat/v1.1-publication-discovery-trust-maps`. Approved main baseline `ac001858995d2f3016789366d0e60458563406b1`. PR #50 reviewed head `9ae45b9e1a33ad31547471a3caf264793e61c7a7` passed both GitHub Actions jobs in run `47510659254`. Corrective implementation commits are `6c386fd` (trust invalidation and additive metadata) and `7e7fab2` (tile recovery). The documentation handoff follows them; use `git log -3 --oneline` for the final checkpoint IDs.
 
 PR50-F01/F02/F03 were each reproduced before production code changes. Geographic proofs now retain permanent supersession metadata; certificate approvals must match the issuer’s current verification generation after suspension/deactivation or material scope change; subsequent successful Leaflet tile batches recover the ready state. Routine unchanged-scope issuer renewals preserve current approvals. See final-source-review.md for reproductions, file inventory and limitations.
 
-Migration status verified read-only on 2026-12-06: development PostgreSQL has **21 applied migrations**, including `2026_12_05_000004_add_verification_invalidation_metadata.php`. The previous statement that it was unapplied is superseded by this actual inspection. **One new HAL-CR-002 migration**, `2026_12_06_000001_add_administrative_document_review.php`, is prepared and tested only in isolated databases. It has not been applied to development/production. Normal application use of the changed code requires a separately approved backed-up schema/code update. The schema audit reports missing administrative columns without querying eligibility. No real issuer references, permission grants, evidence approvals or geographic proof were installed.
+Read-only development checkpoint on 2026-12-07: **22 migrations** applied and **15 issuer references** installed. Seafood Tail ID 20 remains draft; Evidence #2 is `document_accepted` / `certificate_provided`, reassessment 2026-12-09; no geographic proof exists. These actual observations supersede the earlier 21-migration/no-issuer/unaccepted-document checkpoint. This implementation does not alter those records.
+
+**One new additive migration**, `2026_12_07_000001_add_administrator_location_confirmation.php`, is tested only in isolated databases. It adds nullable reviewer/method/decision/snapshot metadata to the existing geographic proof table and defines `places.confirm-location` without grants or backfill. It has not been applied to development/production. Normal use of the changed code requires separately authorized matching schema/code and exact-account permission setup. See geo-cr-001-operations.md for the rationale, validity policy and manual Seafood Tail steps.
 
 HAL-CR-002 adds `document_accepted` / `certificate_provided` with a documentation-only disclosure, separate administrative-review/reference-maintenance permissions, fifteen candidate references and searchable issuer selection. Existing qualified verification remains subject to its original issuer/source/epoch safeguards. Reference registration requires no accreditation; explicit restrictions still prevent administrative acceptance. No historical approval changes classification through upgrade. The exact handoff, decisions, file groups, inventory, safe next steps and Seafood Tail onboarding procedure are in hal-cr-002-operations.md.
 
@@ -35,7 +37,7 @@ The three PR #50 corrective findings are implemented and covered by focused regr
 
 ## Operational launch gates — distinct from application completion
 
-- Authoritative licensed Philippine coordinate-to-locality data and real adapter: obtain the exact dataset/permissions in geographic-dependency-follow-up.md. No manual/synthetic production bypass.
+- Source-backed administrator location confirmation under GEO-CR-001, separately authorized schema/permission setup and real manual review. Independent authoritative containment is deferred; synthetic proof remains prohibited outside isolated tests.
 - Deliberate administrative document-review/reference-maintenance appointments and MFA, real current documentation and no applicable restrictions. Actual accreditation/authenticity/scope checks remain necessary only for qualified verified-certification claims; they are deferred for the distinct certificate-provided pathway.
 - Qualified halal/Islamic advisory review before enabling declaration acceptance.
 - Evidence/report retention, legal holds, erasure/redaction, backup expiry and operational owners; no destructive purge executed.
@@ -48,6 +50,10 @@ The three PR #50 corrective findings are implemented and covered by focused regr
 Embedded live driving routes, road distance/ETA, paid geocoding and in-app routing activation are MAP-01B, separately budgeted/approved later. Phase 5 — Community Features is the next development phase only after review; none is implemented now. Operational trust/geographic onboarding is still needed before genuine public launch.
 
 See founder-operations-and-qa.md for actual routes and intake/verification/publication/privacy/manual QA steps. Screenshots are clearly labeled isolated fictional examples; screenshot evidence does not activate real evidence or geographic proof.
+
+## GEO-CR-001 local verification
+
+Final serial PHP gates: SQLite **664 passed / 21 expected skips / 4,617 assertions**; guarded PostgreSQL **685 passed / 4,697 assertions**. Production-bundle Chromium **380 passed**, including the new fictional location-confirmation flow and all existing browser regressions. TypeScript/PHPStan, Pint, formatting/lint, production build and diff checks passed. Actual failures/corrections and limits are in qa.md. The final read-only development checksum comparison found all 29 baseline application tables unchanged; no real migration/grant/confirmation/publication was performed. The four new proof-metadata columns remain pending. Screenshots and exact manual steps are in geo-cr-001-operations.md and screenshots/README.md.
 
 ## HAL-CR-002 local verification
 

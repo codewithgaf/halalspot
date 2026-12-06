@@ -1,5 +1,7 @@
 # Geographic eligibility and map provider evaluation
 
+Current amendment, 2026-12-07: **GEO-CR-001 Option B** accepts source-backed administrator location confirmation for MVP publication. Independent authoritative containment, PostGIS and boundary datasets are deferred. Follow requirements-amendment-004-geo-cr-001.md and geo-cr-001-operations.md. The previous research/dependency recommendations below are preserved as historical/future-provider context; they are no longer a mandatory MVP onboarding gate. Locality/address/coordinates, accountable review, expiry, permanent invalidation, halal requirements and synthetic production exclusion remain mandatory.
+
 Current scope/status: [current-status.md](current-status.md). MAP-CR-001 supersedes the earlier embedded live-routing requirement and no-push handoff: MAP-01A uses local/configurable Leaflet tiles and external Google Maps directions; MAP-01B is deferred. Earlier checkpoint statements below are historical. No merge/deployment is authorized.
 
 Review date: 2026-12-05. No provider selected, account purchased, credential configured or live smoke test performed.

@@ -6,6 +6,7 @@ use App\Models\Place;
 use App\Models\RestaurantHalalDecision;
 use App\Models\RestaurantHalalEvidence;
 use App\Services\Geography\VerifyRestaurantGeography;
+use App\Support\PhilippineLocalityDirectory;
 use Illuminate\Database\Eloquent\Builder;
 
 class PublicRestaurantEligibility
@@ -27,7 +28,7 @@ class PublicRestaurantEligibility
     }
 
     /** @param Builder<Place> $query */
-    public function applyGeography(Builder $query): void
+    public function applyGeography(Builder $query, ?string $sourceKey = null): void
     {
         $sources = config('geography.approved_sources', []);
         // Synthetic fixtures can never be a production source, even if misconfigured.
@@ -37,16 +38,32 @@ class PublicRestaurantEligibility
         $query->where('places.country_code', 'PH')
             ->whereBetween('places.latitude', [-90, 90])->whereBetween('places.longitude', [-180, 180])
             ->whereRaw('length(trim(places.address)) > 0')
-            ->whereNotNull('places.locality_code')
-            ->whereExists(function ($geo) use ($sources): void {
+            ->whereIn('places.locality_code', app(PhilippineLocalityDirectory::class)->codes())
+            ->whereExists(function ($geo) use ($sources, $sourceKey): void {
                 $geo->selectRaw('1')->from('place_geographic_verifications')
                     ->whereColumn('place_id', 'places.id')
                     ->whereColumn('scope_fingerprint', 'places.trust_scope_fingerprint')
                     ->whereColumn('locality_code', 'places.locality_code')
-                    ->whereNull('invalidated_at')
-                    ->whereIn('source_key', $sources)->where('expires_at', '>', now('UTC'));
+                    ->whereNull('invalidated_at')->where('verified_at', '<=', VerifyRestaurantGeography::databaseTimestamp(now('UTC')))
+                    ->where('expires_at', '>', VerifyRestaurantGeography::databaseTimestamp(now('UTC')))
+                    ->where(function ($proof) use ($sources): void {
+                        $proof->where(function ($provider) use ($sources): void {
+                            $provider->whereIn('source_key', $sources)
+                                ->where('source_key', '<>', VerifyRestaurantGeography::ADMINISTRATOR_SOURCE);
+                        })->orWhere(function ($administrator): void {
+                            $administrator->where('source_key', VerifyRestaurantGeography::ADMINISTRATOR_SOURCE)
+                                ->where('source_version', config('geography.administrator_policy_version') ?: '__disabled__')
+                                ->where('is_synthetic', false)->whereNotNull('confirmed_by')
+                                ->whereIn('confirmation_method', VerifyRestaurantGeography::METHODS)
+                                ->where('confirmation_decision', 'confirmed')->whereNotNull('location_snapshot')
+                                ->whereRaw('length(trim(source_reference)) >= 20');
+                        });
+                    });
                 if (! VerifyRestaurantGeography::syntheticAllowed()) {
                     $geo->where('is_synthetic', false);
+                }
+                if ($sourceKey !== null) {
+                    $geo->where('source_key', $sourceKey);
                 }
             });
     }

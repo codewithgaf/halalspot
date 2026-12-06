@@ -28,6 +28,8 @@ export type RestaurantPhoto = {
 };
 export type EditableRestaurant = {
     id: number;
+    lifecycle_revision?: number;
+    trust_scope_fingerprint?: string;
     name: string;
     city: string;
     locality_code?: string | null;
@@ -51,6 +53,8 @@ type Props = {
     cuisines: ClassificationOption[];
     categories: ClassificationOption[];
     onBusyChange: (busy: boolean) => void;
+    onDirtyChange?: (dirty: boolean) => void;
+    externalBusy?: boolean;
 };
 type EditFormData = {
     locality_code: string | null;
@@ -73,6 +77,8 @@ export function RestaurantEditForm({
     cuisines,
     categories,
     onBusyChange,
+    onDirtyChange,
+    externalBusy = false,
 }: Props) {
     // Frozen for this restaurant identity. Photo/validation refreshes must neither
     // reset the user's edits nor silently rebase their omission decisions.
@@ -92,7 +98,11 @@ export function RestaurantEditForm({
     });
     const operation = useRef<'details' | 'photo' | null>(null);
     const [pending, setPending] = useState<'details' | 'photo' | null>(null);
-    const busy = pending !== null;
+    const busy = pending !== null || externalBusy;
+    useEffect(
+        () => onDirtyChange?.(form.isDirty),
+        [form.isDirty, onDirtyChange],
+    );
     const formRef = useRef<HTMLFormElement>(null);
     const focusErrorPending = useRef(false);
     const focusPhotoPending = useRef(false);

@@ -32,3 +32,16 @@ These additional screenshots come from the passing real Chromium administrative-
 | [Desktop dark discovery](hal-cr-002-discovery-desktop-dark.png)             | Certificate-provided filter and matching public card/disclosure                                |
 
 Agent visual inspection covered mobile/desktop profiles, administrative checklist and publication readiness; automated checks cover responsive overflow and both the qualified and administrative journeys. Full-page screenshots include fixed navigation at the capture viewport's position. They are not a complete screen-reader/WCAG audit. Reproduce via `npm run build` then `CI=true npm run test:e2e -- tests/browser/halal-evidence-integration.spec.ts --workers=1` in the guarded disposable test environment.
+
+## GEO-CR-001 — 2026-12-07
+
+Actual Chromium UI with real Fortify MFA, a fictional Cebu restaurant, pending synthetic issuer reference and administratively accepted synthetic document, in the guarded disposable browser database/media. Administrator confirmation is submitted through the actual form; successful fictional publication is returned to draft in a finally block through the normal audited lifecycle service. No real location, issuer accreditation or certificate authenticity is established. The tiny retained photo is synthetic. Map grids say SYNTHETIC UI TEST TILE and are not live OSM imagery or boundary proof.
+
+| Screenshot                                                          | Coverage                                                                                                            |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| [Details desktop/light](geo-cr-001-details-desktop-light.png)       | Existing map/coordinates, classification/photos, saved-scope feedback and source-backed confirmation form           |
+| [Confirmation mobile/dark](geo-cr-001-confirmation-mobile-dark.png) | Actual responsive source/method/deadline/explicit attestation and submit action                                     |
+| [Readiness mobile/dark](geo-cr-001-readiness-mobile-dark.png)       | Current administrator confirmation, unchanged certificate-provided classification and enabled fictional Publish     |
+| [Readiness desktop/light](geo-cr-001-readiness-desktop-light.png)   | All readiness requirements, accurate distinction from independent containment and shared three-workspace navigation |
+
+All four captures were visually inspected. Browser assertions cover 390px overflow, unsaved edits, in-flight input/navigation blocking, history, unchanged document acceptance and actual fictional publication. Full-page captures include fixed navigation at the capture viewport's position; the mobile form viewport shows the lower form rather than the entire long Details page. These are not a complete human screen-reader/WCAG audit or an assessment of real geographic accuracy. Reproduce with `npm run build`, then `CI=true npm run test:e2e -- tests/browser/admin-location-confirmation.spec.ts --workers=1`; this prepares only guarded disposable browser fixtures. Never copy synthetic sources or confirmations into the development/production database.

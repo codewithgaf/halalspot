@@ -24,6 +24,7 @@ class RolePermissionSeeder extends Seeder
             'places.create',
             'places.update',
             'places.publish',
+            'places.confirm-location',
             'roles.manage',
             'certifications.verify',
             'halal-evidence.review',

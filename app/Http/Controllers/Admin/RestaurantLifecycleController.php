@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\RestaurantLifecycleRequest;
 use App\Models\Place;
+use App\Services\Geography\VerifyRestaurantGeography;
 use App\Services\Places\PublicationReadiness;
 use App\Services\Places\RestaurantLifecycle;
 use App\Support\RestaurantWorkspaceNavigation;
@@ -25,6 +26,7 @@ class RestaurantLifecycleController extends Controller
             'workspaceLinks' => RestaurantWorkspaceNavigation::links($place),
             'restaurant' => $place->only(['id', 'name', 'slug', 'publication_status', 'lifecycle_revision']),
             'evidenceReadiness' => $readiness->evidenceState($place),
+            'locationReadiness' => app(VerifyRestaurantGeography::class)->state($place),
             'readinessErrors' => $readiness->errors($place),
             'history' => DB::table('place_lifecycle_audits')->where('place_id', $place->id)->orderByDesc('id')
                 ->paginate(15, ['action', 'previous_status', 'new_status', 'reason', 'actor_id', 'created_at']),

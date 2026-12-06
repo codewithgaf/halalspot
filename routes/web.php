@@ -149,6 +149,9 @@ Route::middleware([
                 ->whereNumber('place')->whereNumber('evidence')->name('evidence.document');
 
             // GET /admin/restaurants/{place}/edit
+            Route::post('/{place}/location-confirmation', [RestaurantDraftController::class, 'confirmLocation'])
+                ->whereNumber('place')->middleware('throttle:10,1')->name('location.confirm');
+
             Route::get('/{place}/edit', [RestaurantDraftController::class, 'edit'])
                 ->whereNumber('place')
                 ->name('edit');

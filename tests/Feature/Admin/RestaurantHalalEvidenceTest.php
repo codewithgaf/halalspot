@@ -173,9 +173,9 @@ it('does not establish trust from pending rejected or correction-requested submi
 })->with(['pending', 'rejected', 'correction_requested']);
 
 it('checks inclusive Manila dates on reads without a scheduled job', function () {
+    $this->travelTo(new DateTimeImmutable('2026-12-05T23:59:59+08:00'));
     configureEvidenceTestPolicy();
     $this->admin->givePermissionTo('certifications.verify');
-    $this->travelTo(new DateTimeImmutable('2026-12-05T23:59:59+08:00'));
     $evidence = $this->workflow->submit($this->admin, $this->place, [
         ...evidenceInput(), 'valid_until' => '2026-12-05',
     ]);
