@@ -104,6 +104,7 @@ Route::middleware([
 
         Route::get('/halal-issuers', [HalalIssuerController::class, 'index'])->name('halal-issuers.index');
         Route::post('/halal-issuers', [HalalIssuerController::class, 'store'])->middleware('throttle:10,1')->name('halal-issuers.store');
+        Route::patch('/halal-issuers/{issuer}/reference', [HalalIssuerController::class, 'reference'])->whereNumber('issuer')->middleware('throttle:20,1')->name('halal-issuers.reference');
         Route::patch('/halal-issuers/{issuer}', [HalalIssuerController::class, 'update'])
             ->whereNumber('issuer')->middleware('throttle:20,1')->name('halal-issuers.update');
 

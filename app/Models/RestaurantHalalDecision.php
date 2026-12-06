@@ -16,11 +16,13 @@ use LogicException;
 #[Hidden(['reason', 'source_reference'])]
 class RestaurantHalalDecision extends Model
 {
+    public const DOCUMENT_CHECKS = ['document_readable', 'issuer_identified', 'reference_matches', 'scope_confirmed', 'dates_match', 'current_validity_confirmed', 'provenance_confirmed', 'no_material_concerns'];
+
     public $timestamps = false;
 
     protected function casts(): array
     {
-        return ['decided_at' => 'immutable_datetime', 'issuer_verification_epoch' => 'integer'];
+        return ['decided_at' => 'immutable_datetime', 'issuer_verification_epoch' => 'integer', 'review_checks' => 'array'];
     }
 
     protected static function booted(): void

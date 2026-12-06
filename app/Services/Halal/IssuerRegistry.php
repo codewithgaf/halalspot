@@ -4,9 +4,11 @@ namespace App\Services\Halal;
 
 use App\Models\HalalIssuer;
 use App\Models\User;
+use App\Support\HalalIssuerCandidates;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class IssuerRegistry
@@ -14,13 +16,18 @@ class IssuerRegistry
     /** @param array<string, mixed> $input */
     public function create(User $actor, array $input): HalalIssuer
     {
-        Gate::forUser($actor)->authorize('manage', HalalIssuer::class);
-        $data = Validator::make($input, $this->candidateRules())->validate();
+        Gate::forUser($actor)->authorize('manageReference', HalalIssuer::class);
+        $rules = $this->candidateRules();
+        $data = Validator::make($input, $rules)->validate();
+        $data['key'] ??= HalalIssuerCandidates::candidateKey($data['name'])
+            ?? substr(Str::slug(($data['abbreviation'] ?? '') ?: $data['name']), 0, 100);
+        Validator::make($data, ['key' => $rules['key']])->validate();
 
         return DB::transaction(function () use ($actor, $data): HalalIssuer {
+            Gate::forUser($actor->fresh())->authorize('manageReference', HalalIssuer::class);
             $issuer = new HalalIssuer;
             $issuer->forceFill([...$data, 'status' => 'pending'])->save();
-            $this->audit($actor, $issuer, 'pending', 'Candidate issuer registered for investigation; no accreditation approval.', []);
+            $this->audit($actor, $issuer, 'pending', 'Issuer reference registered for document collection; no accreditation assessment.', []);
 
             return $issuer;
         });
@@ -30,9 +37,58 @@ class IssuerRegistry
     public function candidateRules(): array
     {
         return [
-            'key' => ['required', 'string', 'max:100', 'regex:/\A[a-z0-9_-]+\z/D', 'unique:halal_issuers,key'],
-            'name' => ['required', 'string', 'max:255'],
+            'key' => ['sometimes', 'string', 'max:100', 'regex:/\A[a-z0-9_-]+\z/D', 'unique:halal_issuers,key'],
+            ...$this->referenceRules(),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    public function referenceRules(?HalalIssuer $except = null): array
+    {
+        return [
+            'name' => ['bail', 'required', 'string', 'max:255', function (string $attribute, mixed $value, \Closure $fail) use ($except): void {
+                $identity = HalalIssuerCandidates::identity((string) $value);
+                $candidate = HalalIssuerCandidates::candidateKey((string) $value);
+                foreach (HalalIssuer::query()->when($except !== null, fn ($query) => $query->whereKeyNot($except->id))->get() as $existing) {
+                    if (HalalIssuerCandidates::identity($existing->name) === $identity
+                        || ($candidate !== null && (HalalIssuerCandidates::candidateKey($existing->name) === $candidate
+                            || HalalIssuerCandidates::candidateKey($existing->key) === $candidate))) {
+                        $fail('This organization already exists in the reference directory.');
+
+                        return;
+                    }
+                }
+            }],
+            'abbreviation' => ['nullable', 'string', 'max:100'],
+        ];
+    }
+
+    /** @param array<string, mixed> $input */
+    public function updateReference(User $actor, HalalIssuer $issuer, array $input): HalalIssuer
+    {
+        Gate::forUser($actor)->authorize('manageReference', HalalIssuer::class);
+        $data = Validator::make($input, [
+            ...$this->referenceRules($issuer),
+            'expected_revision' => ['required', 'integer', 'min:0'],
+            'reason' => ['required', 'string', 'min:20', 'max:5000'],
+        ])->validate();
+
+        return DB::transaction(function () use ($actor, $issuer, $data): HalalIssuer {
+            $current = HalalIssuer::query()->whereKey($issuer->id)->lockForUpdate()->firstOrFail();
+            Gate::forUser($actor->fresh())->authorize('manageReference', HalalIssuer::class);
+            abort_unless($current->revision === (int) $data['expected_revision'], 409, 'Issuer changed. Reload before updating.');
+            $previous = $current->only(['name', 'abbreviation']);
+            $current->forceFill([
+                'name' => $data['name'], 'abbreviation' => $data['abbreviation'] ?? null,
+                'revision' => $current->revision + 1,
+            ])->save();
+            $this->audit($actor, $current, $current->status, $data['reason'], [
+                'operation' => 'reference_update', 'previous_reference' => $previous,
+                'reference' => $current->only(['name', 'abbreviation']),
+            ]);
+
+            return $current;
+        });
     }
 
     /** @return array<string, mixed> */

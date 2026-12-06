@@ -1,3 +1,4 @@
+import type { IssuerOption } from '@/components/admin/restaurants/issuer-selector';
 import {
     RestaurantWorkspaceNavigation,
     type RestaurantWorkspaceLinks,
@@ -17,9 +18,17 @@ type Props = {
         city: string;
         publication_status: string;
     };
-    effectiveStatus: 'unknown' | 'verified_certification' | 'self_declared';
+    effectiveStatus:
+        | 'unknown'
+        | 'verified_certification'
+        | 'certificate_provided'
+        | 'self_declared';
     canSubmit: boolean;
     canReview: boolean;
+    canReviewDocuments?: boolean;
+    documentReviewEnabled?: boolean;
+    issuers?: IssuerOption[];
+    canRegisterIssuer?: boolean;
     canManageIssuers: boolean;
     intakeEnabled: boolean;
     approvalEnabled: boolean;
@@ -33,6 +42,7 @@ type Props = {
 const statusLabels = {
     unknown: 'Unknown — no acceptable current evidence',
     verified_certification: 'Verified Certification',
+    certificate_provided: 'Halal certificate provided',
     self_declared:
         'Self-declared halal — not independently verified as halal-certified.',
 };
@@ -63,15 +73,17 @@ export default function RestaurantEvidence(props: Props) {
                     </p>
                     <p className="text-sm text-muted-foreground">
                         Private staff workspace. HalalSpot reviews evidence and
-                        does not issue halal certificates. An upload alone does
-                        not establish verified status.
+                        does not issue halal certificates. Administrative review
+                        checks documentation consistency, not authenticity or
+                        accreditation. An upload alone does not establish
+                        verified status.
                     </p>
                 </header>
                 <RestaurantWorkspaceNavigation
                     links={props.workspaceLinks}
                     current="evidence"
                 />
-                {!props.approvalEnabled && (
+                {!props.approvalEnabled && props.canReview && (
                     <p
                         role="status"
                         className="rounded-xl border border-amber-400 p-4 text-sm"
@@ -85,14 +97,16 @@ export default function RestaurantEvidence(props: Props) {
                         <EvidenceSubmission
                             restaurantId={restaurant.id}
                             enabled={props.intakeEnabled}
+                            issuers={props.issuers}
+                            canRegisterIssuer={props.canRegisterIssuer}
                         />
                     )}
-                {props.canManageIssuers && (
+                {(props.canManageIssuers || props.canRegisterIssuer) && (
                     <Link
                         href="/admin/halal-issuers"
                         className="inline-flex min-h-11 items-center font-semibold text-emerald-700 underline dark:text-emerald-400"
                     >
-                        Manage halal issuer registry
+                        Manage issuer reference directory
                     </Link>
                 )}
                 <section
@@ -116,6 +130,8 @@ export default function RestaurantEvidence(props: Props) {
                             restaurantId={restaurant.id}
                             evidence={item}
                             canReview={props.canReview}
+                            canReviewDocuments={props.canReviewDocuments}
+                            documentReviewEnabled={props.documentReviewEnabled}
                             approvalEnabled={
                                 props.approvalEnabled &&
                                 (item.kind === 'certification' ||

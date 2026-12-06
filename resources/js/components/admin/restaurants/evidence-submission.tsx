@@ -1,3 +1,4 @@
+import { IssuerSelector, type IssuerOption } from './issuer-selector';
 import { useForm } from '@inertiajs/react';
 import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
@@ -34,9 +35,13 @@ type TextField = Exclude<
 export function EvidenceSubmission({
     restaurantId,
     enabled,
+    issuers = [],
+    canRegisterIssuer = false,
 }: {
     restaurantId: number;
     enabled: boolean;
+    issuers?: IssuerOption[];
+    canRegisterIssuer?: boolean;
 }) {
     const form = useForm<Data>({
         kind: 'certification',
@@ -146,6 +151,11 @@ export function EvidenceSubmission({
             className="space-y-4 rounded-2xl border border-border bg-background p-5 sm:p-6"
         >
             <h2 className="text-xl font-bold">Submit private evidence</h2>
+            <p className="text-sm text-muted-foreground">
+                Enter the dates printed on the document, including its expiry
+                date. Submission remains private and does not establish accepted
+                evidence.
+            </p>
             {!enabled && (
                 <p role="status" className="text-sm">
                     Evidence intake awaits an approved privacy and retention
@@ -192,7 +202,15 @@ export function EvidenceSubmission({
                 )}
                 {form.data.kind === 'certification' ? (
                     <>
-                        {field('issuer_key', 'Issuing organization key')}
+                        <IssuerSelector
+                            issuers={issuers}
+                            value={form.data.issuer_key}
+                            onChange={(value) =>
+                                form.setData('issuer_key', value)
+                            }
+                            error={form.errors.issuer_key}
+                            canRegister={canRegisterIssuer}
+                        />
                         {field(
                             'certificate_reference',
                             'Certificate reference',

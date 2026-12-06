@@ -24,6 +24,7 @@ class RestaurantLifecycleController extends Controller
         return Inertia::render('admin/restaurants/publication', [
             'workspaceLinks' => RestaurantWorkspaceNavigation::links($place),
             'restaurant' => $place->only(['id', 'name', 'slug', 'publication_status', 'lifecycle_revision']),
+            'evidenceReadiness' => $readiness->evidenceState($place),
             'readinessErrors' => $readiness->errors($place),
             'history' => DB::table('place_lifecycle_audits')->where('place_id', $place->id)->orderByDesc('id')
                 ->paginate(15, ['action', 'previous_status', 'new_status', 'reason', 'actor_id', 'created_at']),

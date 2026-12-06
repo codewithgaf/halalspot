@@ -7,6 +7,7 @@ use App\Models\Place;
 use App\Models\RestaurantHalalDecision;
 use App\Models\RestaurantHalalEvidence;
 use App\Models\User;
+use App\Services\Places\PublicRestaurantEligibility;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -26,7 +27,7 @@ class RestaurantEvidenceWorkflow
             'kind' => ['required', Rule::in(['certification', 'declaration'])],
             'source' => ['required', 'string', 'min:10', 'max:1000'],
             'branch_scope' => ['required', 'string', 'min:10', 'max:1000'],
-            'issuer_key' => ['exclude_unless:kind,certification', 'required', 'string', 'max:100', 'regex:/\A[a-z0-9_-]+\z/D'],
+            'issuer_key' => ['exclude_unless:kind,certification', 'required', 'string', 'max:100', 'regex:/\A[a-z0-9_-]+\z/D', 'exists:halal_issuers,key'],
             'issued_on' => ['exclude_unless:kind,certification', 'required', 'date_format:Y-m-d', 'before_or_equal:'.now('Asia/Manila')->toDateString()],
             'certificate_reference' => ['exclude_unless:kind,certification', 'required', 'string', 'max:255'],
             'declarant_name' => ['exclude_unless:kind,declaration', 'required', 'string', 'max:255'],
@@ -49,14 +50,15 @@ class RestaurantEvidenceWorkflow
     public function decisionRules(): array
     {
         return [
-            'decision' => ['required', Rule::in(['approved', 'rejected', 'correction_requested', 'suspended', 'revoked', 'withdrawn', 'invalidated'])],
+            ...array_fill_keys(['document_readable', 'issuer_identified', 'reference_matches', 'dates_match', 'no_material_concerns'], ['required_if:decision,document_accepted', 'accepted_if:decision,document_accepted']),
+            'decision' => ['required', Rule::in(['document_accepted', 'approved', 'rejected', 'correction_requested', 'suspended', 'revoked', 'withdrawn', 'invalidated'])],
             'reason' => ['required', 'string', 'min:20', 'max:5000'],
             'reassess_by' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.now('Asia/Manila')->toDateString(), 'before_or_equal:'.now('Asia/Manila')->addDays(179)->toDateString()],
-            'source_reference' => ['nullable', 'required_if:decision,approved', 'string', 'min:10', 'max:1000'],
+            'source_reference' => ['nullable', 'required_if:decision,approved,document_accepted', 'string', 'min:10', 'max:1000'],
             'expected_decision_id' => ['present', 'nullable', 'integer', 'min:1'],
-            'scope_confirmed' => ['required_if:decision,approved', 'accepted_if:decision,approved'],
-            'provenance_confirmed' => ['required_if:decision,approved', 'accepted_if:decision,approved'],
-            'current_validity_confirmed' => ['required_if:decision,approved', 'accepted_if:decision,approved'],
+            'scope_confirmed' => ['required_if:decision,approved,document_accepted', 'accepted_if:decision,approved,document_accepted'],
+            'provenance_confirmed' => ['required_if:decision,approved,document_accepted', 'accepted_if:decision,approved,document_accepted'],
+            'current_validity_confirmed' => ['required_if:decision,approved,document_accepted', 'accepted_if:decision,approved,document_accepted'],
         ];
     }
 
@@ -117,27 +119,42 @@ class RestaurantEvidenceWorkflow
     /** @param array<string, mixed> $input */
     public function decide(User $actor, Place $place, RestaurantHalalEvidence $evidence, array $input): RestaurantHalalDecision
     {
-        Gate::forUser($actor)->authorize('reviewHalalEvidence', $place);
+        $ability = match ($input['decision'] ?? null) {
+            'approved' => 'reviewHalalEvidence',
+            'document_accepted' => 'reviewHalalDocuments',
+            default => 'decideHalalEvidence',
+        };
+        Gate::forUser($actor)->authorize($ability, $place);
         $data = Validator::make($input, $this->decisionRules())->validate();
 
-        return DB::transaction(function () use ($actor, $place, $evidence, $data): RestaurantHalalDecision {
+        return DB::transaction(function () use ($actor, $place, $evidence, $data, $ability): RestaurantHalalDecision {
             // Consistent lock order with submission and draft editing.
             $current = Place::query()->restaurants()->whereKey($place->id)->lockForUpdate()->firstOrFail();
-            Gate::forUser($actor->fresh())->authorize('reviewHalalEvidence', $current);
+            $reviewer = $actor->fresh();
+            Gate::forUser($reviewer)->authorize($ability, $current);
             $submission = $current->halalEvidence()->whereKey($evidence->id)->lockForUpdate()->firstOrFail();
             $latest = $submission->decisions()->reorder()->orderByDesc('id')->first();
             $expected = $data['expected_decision_id'] === null ? null : (int) $data['expected_decision_id'];
             abort_unless($latest?->id === $expected, 409, 'Evidence changed. Reload before deciding.');
             $decision = $data['decision'];
+            if ($latest?->decision === 'approved') {
+                Gate::forUser($reviewer)->authorize('reviewHalalEvidence', $current);
+            }
+            // Also serialize certificate restrictions across different restaurants.
+            $issuer = $submission->kind === 'certification'
+                ? HalalIssuer::query()->where('key', $submission->issuer_key)->lockForUpdate()->first() : null;
             $allowed = $latest === null
-                ? ['approved', 'rejected', 'correction_requested', 'withdrawn', 'invalidated']
-                : ($latest->decision === 'approved' ? ['suspended', 'revoked', 'withdrawn', 'invalidated'] : []);
+                ? ['document_accepted', 'approved', 'rejected', 'correction_requested', 'withdrawn', 'invalidated', 'suspended', 'revoked']
+                : (in_array($latest->decision, ['approved', 'document_accepted'], true) ? ['suspended', 'revoked', 'withdrawn', 'invalidated'] : []);
             abort_unless(in_array($decision, $allowed, true), 409, 'Submit new evidence for reassessment.');
 
             $policy = null;
             if ($decision === 'approved') {
                 $policy = $this->approvalPolicy($submission, $current);
+            } elseif ($decision === 'document_accepted') {
+                $policy = $this->documentPolicy($submission, $current, $issuer);
             }
+            $accepted = in_array($decision, ['approved', 'document_accepted'], true);
 
             $record = new RestaurantHalalDecision;
             $record->forceFill([
@@ -148,7 +165,9 @@ class RestaurantEvidenceWorkflow
                 'source_reference' => $data['source_reference'] ?? null,
                 'review_policy_version' => $policy['version'] ?? null,
                 'issuer_verification_epoch' => $policy['issuer_epoch'] ?? null,
-                'reassess_by' => $decision === 'approved' ? min($submission->valid_until->toDateString(), $data['reassess_by'] ?? now('Asia/Manila')->addDays(179)->toDateString()) : null,
+                'review_checks' => $decision === 'document_accepted' ? collect($data)->only(RestaurantHalalDecision::DOCUMENT_CHECKS)->map(fn ($value) => (bool) $value)->all() : null,
+                'reviewed_document_sha256' => $decision === 'document_accepted' ? $submission->document_sha256 : null,
+                'reassess_by' => $accepted ? min($submission->valid_until->toDateString(), $data['reassess_by'] ?? now('Asia/Manila')->addDays(179)->toDateString()) : null,
                 'decided_at' => now('UTC'),
             ])->save();
 
@@ -162,7 +181,7 @@ class RestaurantEvidenceWorkflow
         $fingerprint = app(EvidenceScope::class)->fingerprint($place);
         foreach ($place->halalEvidence()->where('scope_fingerprint', '<>', $fingerprint)->lockForUpdate()->get() as $evidence) {
             $latest = $evidence->decisions()->reorder()->orderByDesc('id')->first();
-            if ($latest !== null && $latest->decision !== 'approved') {
+            if ($latest !== null && ! in_array($latest->decision, ['approved', 'document_accepted'], true)) {
                 continue;
             }
             $decision = new RestaurantHalalDecision;
@@ -194,6 +213,33 @@ class RestaurantEvidenceWorkflow
         if ($submission->kind === 'declaration' && ! config('halal.declarations_enabled')) {
             throw ValidationException::withMessages(['decision' => 'Declaration acceptance awaits an approved procedure.']);
         }
+        $this->assertCurrentScopeAndDates($submission, $place);
+
+        return ['version' => $policy, 'issuer_epoch' => $issuerEpoch];
+    }
+
+    /** @return array{version: string, issuer_epoch: int} */
+    private function documentPolicy(RestaurantHalalEvidence $submission, Place $place, ?HalalIssuer $issuer): array
+    {
+        $policy = config('halal.document_review_policy_version');
+        if (! is_string($policy) || $policy === '' || $submission->kind !== 'certification') {
+            throw ValidationException::withMessages(['decision' => 'Administrative acceptance requires certificate documentation and the document-review policy.']);
+        }
+        if ($issuer === null || ! in_array($issuer->status, ['pending', 'active'], true)) {
+            throw ValidationException::withMessages(['decision' => 'The issuer is missing or explicitly restricted. Reference edits cannot clear this restriction.']);
+        }
+        $permitted = RestaurantHalalEvidence::query()->whereKey($submission->id);
+        app(PublicRestaurantEligibility::class)->excludeRestrictedCertificates($permitted);
+        if (! $permitted->exists()) {
+            throw ValidationException::withMessages(['decision' => 'This certificate has a recorded suspension or revocation. A replacement submission cannot override it.']);
+        }
+        $this->assertCurrentScopeAndDates($submission, $place);
+
+        return ['version' => $policy, 'issuer_epoch' => $issuer->verification_epoch];
+    }
+
+    private function assertCurrentScopeAndDates(RestaurantHalalEvidence $submission, Place $place): void
+    {
         if (! hash_equals($submission->scope_fingerprint, app(EvidenceScope::class)->fingerprint($place))) {
             throw ValidationException::withMessages(['decision' => 'Restaurant identity or location changed. Submit evidence for the current branch.']);
         }
@@ -202,6 +248,5 @@ class RestaurantEvidenceWorkflow
             throw ValidationException::withMessages(['decision' => 'Evidence must be currently valid before approval.']);
         }
 
-        return ['version' => $policy, 'issuer_epoch' => $issuerEpoch];
     }
 }

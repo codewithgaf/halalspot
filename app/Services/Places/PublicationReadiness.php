@@ -39,4 +39,44 @@ class PublicationReadiness
 
         return $errors;
     }
+
+    /** @return array{state: string, message: string} */
+    public function evidenceState(Place $place): array
+    {
+        $effective = app(EffectiveHalalStatus::class)->forPlace($place);
+        if ($effective !== EffectiveHalalStatus::UNKNOWN) {
+            return ['state' => $effective, 'message' => match ($effective) {
+                EffectiveHalalStatus::VERIFIED => 'Current qualified certification approval satisfies the original verification policy.',
+                EffectiveHalalStatus::CERTIFICATE_PROVIDED => 'Current certificate documentation is administratively accepted. Authenticity and issuer accreditation have not been independently verified.',
+                default => 'A separately accepted, policy-enabled declaration is current.',
+            }];
+        }
+        $evidence = $place->halalEvidence()->with(['latestDecision', 'issuer'])->orderByDesc('id')->first();
+        if ($evidence === null) {
+            return ['state' => 'missing', 'message' => 'No evidence submitted. Submit documentation for the current restaurant and branch.'];
+        }
+        $decision = $evidence->latestDecision?->decision;
+        if (in_array($decision, ['invalidated', 'withdrawn', 'rejected', 'correction_requested', 'revoked', 'suspended'], true)) {
+            return ['state' => $decision, 'message' => 'Latest submission: '.str_replace('_', ' ', $decision).'. A separate permitted current submission is required; existing restrictions cannot be overridden.'];
+        }
+        if ($evidence->scope_fingerprint !== $place->trust_scope_fingerprint) {
+            return ['state' => 'invalidated', 'message' => 'The submission does not match the current restaurant identity or location. Submit new evidence.'];
+        }
+        if ($evidence->kind === 'certification') {
+            $permitted = $place->halalEvidence()->whereKey($evidence->id);
+            app(PublicRestaurantEligibility::class)->excludeRestrictedCertificates($permitted->getQuery());
+            if (! $permitted->exists() || in_array($evidence->issuer?->status, ['suspended', 'inactive'], true)) {
+                return ['state' => 'restricted', 'message' => 'An explicit issuer or certificate restriction prevents administrative acceptance. Reference changes cannot clear it.'];
+            }
+        }
+        $today = now('Asia/Manila')->toDateString();
+        if ($evidence->valid_until->toDateString() < $today || ($evidence->latestDecision?->reassess_by !== null && $evidence->latestDecision->reassess_by < $today)) {
+            return ['state' => 'expired', 'message' => 'Printed validity or the required reassessment deadline has expired. Submit current documentation.'];
+        }
+        if ($decision === null) {
+            return ['state' => 'pending', 'message' => 'Documentation is pending an authorized decision. Upload alone does not satisfy publication requirements.'];
+        }
+
+        return ['state' => 'unavailable', 'message' => 'Current evidence requirements are not satisfied. Check dates, issuer restrictions, scope, review policy and reassessment history. Administrative acceptance is separate from qualified verification.'];
+    }
 }

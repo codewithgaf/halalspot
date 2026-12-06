@@ -25,6 +25,7 @@ type Props = {
         publication_status: 'draft' | 'published' | 'archived';
         lifecycle_revision: number;
     };
+    evidenceReadiness?: { state: string; message: string };
     readinessErrors: Record<string, string>;
     history: {
         data: {
@@ -42,6 +43,7 @@ type Props = {
 export default function RestaurantPublication({
     restaurant,
     readinessErrors,
+    evidenceReadiness,
     workspaceLinks,
     history,
 }: Props) {
@@ -95,6 +97,54 @@ export default function RestaurantPublication({
                     <h2 id="readiness-heading" className="text-xl font-bold">
                         Publication readiness
                     </h2>
+                    <dl className="space-y-3 text-sm">
+                        <div>
+                            <dt className="font-semibold">
+                                Restaurant information
+                            </dt>
+                            <dd>
+                                {[
+                                    'place_type',
+                                    'place',
+                                    'country_code',
+                                    'locality_code',
+                                    'coordinates',
+                                ].some((key) => key in readinessErrors)
+                                    ? 'Incomplete — review restaurant details below.'
+                                    : 'Complete'}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="font-semibold">
+                                Geographic verification
+                            </dt>
+                            <dd>
+                                {readinessErrors.geography
+                                    ? 'Missing or unavailable — authoritative verification remains mandatory.'
+                                    : 'Current authoritative verification recorded.'}
+                            </dd>
+                        </div>
+                        {evidenceReadiness && (
+                            <div>
+                                <dt className="font-semibold">
+                                    Current halal documentation:{' '}
+                                    {evidenceReadiness.state.replaceAll(
+                                        '_',
+                                        ' ',
+                                    )}
+                                </dt>
+                                <dd>{evidenceReadiness.message}</dd>
+                            </div>
+                        )}
+                        <div>
+                            <dt className="font-semibold">Overall readiness</dt>
+                            <dd>
+                                {Object.keys(readinessErrors).length > 0
+                                    ? 'Not ready to publish'
+                                    : 'Requirements satisfied — checked again when publishing.'}
+                            </dd>
+                        </div>
+                    </dl>
                     {Object.keys(readinessErrors).length > 0 ? (
                         <ul className="list-inside list-disc space-y-2 text-sm">
                             {Object.entries(readinessErrors).map(

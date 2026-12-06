@@ -71,15 +71,21 @@ export function DiscoveryFiltersForm({
                             halal:
                                 event.target.value === 'verified_certification'
                                     ? 'verified_certification'
-                                    : event.target.value === 'self_declared'
-                                      ? 'self_declared'
-                                      : null,
+                                    : event.target.value ===
+                                        'certificate_provided'
+                                      ? 'certificate_provided'
+                                      : event.target.value === 'self_declared'
+                                        ? 'self_declared'
+                                        : null,
                         })
                     }
                 >
                     <option value="">All acceptable evidence</option>
                     <option value="verified_certification">
                         Verified Certification
+                    </option>
+                    <option value="certificate_provided">
+                        Halal certificate provided
                     </option>
                     <option value="self_declared">Self-declared halal</option>
                 </select>

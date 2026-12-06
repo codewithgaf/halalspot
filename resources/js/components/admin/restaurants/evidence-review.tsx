@@ -18,6 +18,7 @@ export type PrivateEvidence = {
     source: string;
     branch_scope: string;
     issuer_key: string | null;
+    issuer_name?: string | null;
     certificate_reference: string | null;
     issued_on: string | null;
     declaration_details: Record<string, string | boolean> | null;
@@ -48,14 +49,22 @@ export function EvidenceReview({
     evidence,
     canReview,
     approvalEnabled,
+    canReviewDocuments = false,
+    documentReviewEnabled = false,
 }: {
     restaurantId: number;
     evidence: PrivateEvidence;
     canReview: boolean;
     approvalEnabled: boolean;
+    canReviewDocuments?: boolean;
+    documentReviewEnabled?: boolean;
 }) {
     const latest = evidence.decisions[0];
-    const canDecide = canReview && (!latest || latest.decision === 'approved');
+    const canDecide =
+        latest?.decision === 'approved'
+            ? canReview
+            : (canReview || canReviewDocuments) &&
+              (!latest || latest.decision === 'document_accepted');
     const [open, setOpen] = useState(false);
     const [error, setError] = useState('');
     const [uncertain, setUncertain] = useState(false);
@@ -69,8 +78,14 @@ export function EvidenceReview({
         scope_confirmed: false,
         provenance_confirmed: false,
         current_validity_confirmed: false,
+        document_readable: false,
+        issuer_identified: false,
+        reference_matches: false,
+        dates_match: false,
+        no_material_concerns: false,
     });
-    const approving = form.data.decision === 'approved';
+    const documenting = form.data.decision === 'document_accepted';
+    const approving = form.data.decision === 'approved' || documenting;
     function submit(event: FormEvent) {
         event.preventDefault();
         if (pending.current || uncertain) return;
@@ -142,7 +157,7 @@ export function EvidenceReview({
                             Issuer and certificate reference
                         </dt>
                         <dd>
-                            {evidence.issuer_key} ·{' '}
+                            {evidence.issuer_name ?? evidence.issuer_key} ·{' '}
                             {evidence.certificate_reference} · Issued{' '}
                             {evidence.issued_on}
                         </dd>
@@ -213,8 +228,7 @@ export function EvidenceReview({
                             )}
                             {decision.source_reference && (
                                 <p>
-                                    Verification source:{' '}
-                                    {decision.source_reference}
+                                    Review source: {decision.source_reference}
                                 </p>
                             )}
                             {decision.review_policy_version && (
@@ -241,8 +255,12 @@ export function EvidenceReview({
                             <DialogTitle>Record evidence decision</DialogTitle>
                             <DialogDescription>
                                 This decision is retained in private history.
-                                Approval requires the approved verification
-                                procedure and current branch coverage.
+                                Administrative acceptance checks completeness
+                                and consistency only. It does not verify
+                                religious compliance, authenticity or
+                                accreditation. Qualified approval requires
+                                separate authority and the original verification
+                                procedure.
                             </DialogDescription>
                         </DialogHeader>
                         <form
@@ -293,15 +311,40 @@ export function EvidenceReview({
                                                 <option value="rejected">
                                                     Reject
                                                 </option>
-                                                <option
-                                                    value="approved"
-                                                    disabled={!approvalEnabled}
-                                                >
-                                                    Approve{' '}
-                                                    {approvalEnabled
-                                                        ? ''
-                                                        : '(policy approval required)'}
-                                                </option>
+                                                {canReviewDocuments &&
+                                                    evidence.kind ===
+                                                        'certification' && (
+                                                        <option
+                                                            value="document_accepted"
+                                                            disabled={
+                                                                !documentReviewEnabled
+                                                            }
+                                                        >
+                                                            Accept certificate
+                                                            documentation
+                                                        </option>
+                                                    )}
+                                                {canReview && (
+                                                    <option
+                                                        value="approved"
+                                                        disabled={
+                                                            !approvalEnabled
+                                                        }
+                                                    >
+                                                        Approve
+                                                        {approvalEnabled
+                                                            ? ' (qualified verification)'
+                                                            : ' (policy approval required)'}
+                                                    </option>
+                                                )}
+                                                {evidence.kind ===
+                                                    'certification' && (
+                                                    <option value="revoked">
+                                                        Known revocation or
+                                                        fraud — block
+                                                        certificate
+                                                    </option>
+                                                )}
                                                 <option value="withdrawn">
                                                     Withdraw
                                                 </option>
@@ -340,7 +383,9 @@ export function EvidenceReview({
                                 </div>
                                 <div>
                                     <label htmlFor={`source-${evidence.id}`}>
-                                        Verification source reference{' '}
+                                        {documenting
+                                            ? 'Documentation review source reference'
+                                            : 'Verification source reference'}{' '}
                                         {approving
                                             ? '(required)'
                                             : '(optional)'}
@@ -371,16 +416,42 @@ export function EvidenceReview({
                                             [
                                                 [
                                                     'scope_confirmed',
-                                                    'The evidence covers this establishment and branch.',
+                                                    'The evidence matches this restaurant identity and branch address.',
                                                 ],
                                                 [
                                                     'provenance_confirmed',
-                                                    'Source provenance and authenticity were checked under the approved SOP.',
+                                                    documenting
+                                                        ? 'Source and provenance are sufficiently documented.'
+                                                        : 'Source provenance and authenticity were checked under the approved SOP.',
                                                 ],
                                                 [
                                                     'current_validity_confirmed',
                                                     'Current validity and suspension/revocation status were checked.',
                                                 ],
+                                                ...(documenting
+                                                    ? ([
+                                                          [
+                                                              'document_readable',
+                                                              'The supporting document is readable and sufficiently complete.',
+                                                          ],
+                                                          [
+                                                              'issuer_identified',
+                                                              'The stated issuing organization is identifiable.',
+                                                          ],
+                                                          [
+                                                              'reference_matches',
+                                                              'The certificate reference matches the supporting document.',
+                                                          ],
+                                                          [
+                                                              'dates_match',
+                                                              'The entered issuance, validity and printed expiry dates match the document.',
+                                                          ],
+                                                          [
+                                                              'no_material_concerns',
+                                                              'No evident inconsistencies, unresolved material concerns or known revocations prevent acceptance.',
+                                                          ],
+                                                      ] as const)
+                                                    : []),
                                             ] as const
                                         ).map(([key, label]) => (
                                             <div key={key}>

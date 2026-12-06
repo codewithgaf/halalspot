@@ -7,6 +7,7 @@ use App\Models\Cuisine;
 use App\Models\Place;
 use App\Models\RestaurantCategory;
 use App\Models\RestaurantHalalEvidence;
+use App\Services\Halal\EffectiveHalalStatus;
 use App\Services\Maps\GoogleMapsDirections;
 use App\Services\Maps\MapPresentation;
 use App\Services\Places\PublicRestaurantEligibility;
@@ -33,15 +34,15 @@ class PublicPlaceController extends Controller
             'cuisine' => isset($validated['cuisine']) ? (int) $validated['cuisine'] : null,
             'halal' => $validated['halal'] ?? null,
         ];
-        $places = $discovery->query($filters)->with(['photos' => fn ($query) => $query->where('is_cover', true)])
-            ->withExists(['halalEvidence as has_current_certification' => fn ($evidence) => app(PublicRestaurantEligibility::class)->applyCurrentEvidence($evidence, 'certification')])
+        $status = app(EffectiveHalalStatus::class);
+        $places = $status->withStatus($discovery->query($filters))->with(['photos' => fn ($query) => $query->where('is_cover', true)])
             ->paginate(12)->appends($filters);
 
         return Inertia::render('welcome', [
             'places' => $places->getCollection()->map(fn (Place $place): array => [
                 'id' => (string) $place->id, 'name' => $place->name, 'slug' => $place->slug,
                 'city' => $place->city, 'description' => $place->description ?? '',
-                'halalStatus' => $place->getAttribute('has_current_certification') ? 'verified_certification' : 'self_declared',
+                'halalStatus' => $status->fromLoaded($place),
                 'imageUrl' => $place->photos->first() ? route('restaurants.photos.show', [$place, $place->photos->first()]) : null,
             ])->all(),
             'discoveryFilters' => $filters,
@@ -54,11 +55,12 @@ class PublicPlaceController extends Controller
 
     public function show(string $slug): Response
     {
-        $place = Place::query()->publiclyEligible()->where('slug', $slug)
+        $status = app(EffectiveHalalStatus::class);
+        $place = $status->withStatus(Place::query()->publiclyEligible()->where('slug', $slug))
             ->with(['photos', 'restaurantDetail.category', 'restaurantDetail.cuisines'])
-            ->withExists(['halalEvidence as has_current_certification' => fn ($evidence) => app(PublicRestaurantEligibility::class)->applyCurrentEvidence($evidence, 'certification')])
             ->firstOrFail();
-        $kind = $place->getAttribute('has_current_certification') ? 'certification' : 'declaration';
+        $classification = $status->fromLoaded($place);
+        $kind = $status->evidenceKind($classification);
         $evidenceQuery = $place->halalEvidence()->with(['issuer', 'latestDecision']);
         app(PublicRestaurantEligibility::class)->applyCurrentEvidence($evidenceQuery->getQuery(), $kind, $place);
         $evidence = $evidenceQuery->reorder()->orderByDesc('id')->firstOrFail();
@@ -73,7 +75,7 @@ class PublicPlaceController extends Controller
                 'photos' => $place->photos->map(fn ($photo) => ['id' => $photo->id, 'url' => route('restaurants.photos.show', [$place, $photo])])->all(),
                 'category' => $place->restaurantDetail?->category?->getAttribute('name'),
                 'cuisines' => $place->restaurantDetail?->cuisines->pluck('name')->all() ?? [],
-                'halalStatus' => $kind === 'certification' ? 'verified_certification' : 'self_declared',
+                'halalStatus' => $classification,
                 'evidenceSummary' => $this->summary($evidence),
                 'reportsEnabled' => filled(config('halal.report_policy_version')),
                 'map' => app(MapPresentation::class)->configured(),

@@ -15,12 +15,12 @@ class EvidenceAttentionController extends Controller
     {
         Gate::authorize('viewHalalEvidence', new Place);
         $today = now('Asia/Manila')->toDateString();
-        $latestAccepted = RestaurantHalalEvidence::query()->selectRaw('MAX(id)')->whereHas('latestDecision', fn ($query) => $query->where('decision', 'approved'))->groupBy('place_id', 'kind');
+        $latestAccepted = RestaurantHalalEvidence::query()->selectRaw('MAX(id)')->whereHas('latestDecision', fn ($query) => $query->whereIn('decision', ['approved', 'document_accepted']))->groupBy('place_id', 'kind');
         $reminders = RestaurantHalalEvidence::query()->with(['place', 'latestDecision'])->whereIn('id', $latestAccepted)
-            ->whereHas('latestDecision', fn ($query) => $query->where('decision', 'approved')->where('reassess_by', '<=', now('Asia/Manila')->addDays(30)->toDateString()))
+            ->whereHas('latestDecision', fn ($query) => $query->whereIn('decision', ['approved', 'document_accepted'])->where('reassess_by', '<=', now('Asia/Manila')->addDays(30)->toDateString()))
             ->orderBy('id')->paginate(15, ['*'], 'renewal_page')->through(fn (RestaurantHalalEvidence $evidence): array => [
                 'id' => $evidence->id, 'place_id' => $evidence->place_id, 'name' => $evidence->place?->name,
-                'kind' => $evidence->kind, 'due' => $evidence->latestDecision?->reassess_by,
+                'kind' => $evidence->kind, 'review_type' => $evidence->latestDecision?->decision === 'document_accepted' ? 'Certificate documentation review' : 'Qualified evidence review', 'due' => $evidence->latestDecision?->reassess_by,
                 'window' => $evidence->latestDecision?->reassess_by < $today ? 'Overdue'
                     : ($evidence->latestDecision?->reassess_by <= now('Asia/Manila')->addDays(7)->toDateString() ? '7-day renewal reminder' : '30-day renewal reminder'),
             ]);

@@ -18,7 +18,10 @@ export type PlaceDetail = {
     photos?: { id: number; url: string }[];
     category?: string | null;
     cuisines?: string[];
-    halalStatus?: 'verified_certification' | 'self_declared';
+    halalStatus?:
+        | 'verified_certification'
+        | 'certificate_provided'
+        | 'self_declared';
     evidenceSummary?: {
         issuer: string | null;
         validUntil: string;

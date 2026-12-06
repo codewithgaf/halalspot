@@ -12,7 +12,11 @@ class ReviewRestaurantEvidenceRequest extends FormRequest
     {
         $place = $this->route('place');
 
-        return $place instanceof Place && ($this->user()?->can('reviewHalalEvidence', $place) ?? false);
+        return $place instanceof Place && ($this->user()?->can(match ($this->input('decision')) {
+            'approved' => 'reviewHalalEvidence',
+            'document_accepted' => 'reviewHalalDocuments',
+            default => 'decideHalalEvidence',
+        }, $place) ?? false);
     }
 
     /** @return array<string, mixed> */

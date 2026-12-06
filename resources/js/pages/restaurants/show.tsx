@@ -75,7 +75,10 @@ export default function RestaurantShow({ place }: RestaurantShowProps) {
                                         {place.evidenceSummary.issuer && (
                                             <div>
                                                 <dt className="font-semibold text-foreground">
-                                                    Certifying organization
+                                                    {place.halalStatus ===
+                                                    'certificate_provided'
+                                                        ? 'Stated issuing organization'
+                                                        : 'Certifying organization'}
                                                 </dt>
                                                 <dd>
                                                     {

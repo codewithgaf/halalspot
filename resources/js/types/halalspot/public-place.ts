@@ -5,5 +5,8 @@ export type PublicPlace = {
     city: string;
     description: string;
     imageUrl: string | null;
-    halalStatus?: 'verified_certification' | 'self_declared';
+    halalStatus?:
+        | 'verified_certification'
+        | 'certificate_provided'
+        | 'self_declared';
 };

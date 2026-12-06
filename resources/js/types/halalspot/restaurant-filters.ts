@@ -1,5 +1,6 @@
 export type HalalStatus =
     | 'verified_certification'
+    | 'certificate_provided'
     | 'self_declared'
     | 'unknown';
 
@@ -35,6 +36,7 @@ export const HALAL_STATUS_OPTIONS: ReadonlyArray<{
         value: 'verified_certification',
         label: 'Verified certification',
     },
+    { value: 'certificate_provided', label: 'Halal certificate provided' },
     {
         value: 'self_declared',
         label: 'Self-declared halal',

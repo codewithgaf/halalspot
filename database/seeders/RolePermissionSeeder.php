@@ -26,6 +26,8 @@ class RolePermissionSeeder extends Seeder
             'places.publish',
             'roles.manage',
             'certifications.verify',
+            'halal-evidence.review',
+            'halal-issuers.manage-reference',
             'certification-issuers.manage',
         ];
 

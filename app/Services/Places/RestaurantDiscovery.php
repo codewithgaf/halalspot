@@ -3,6 +3,7 @@
 namespace App\Services\Places;
 
 use App\Models\Place;
+use App\Services\Halal\EffectiveHalalStatus;
 use Illuminate\Database\Eloquent\Builder;
 
 class RestaurantDiscovery
@@ -23,11 +24,13 @@ class RestaurantDiscovery
             $query->whereHas('restaurantDetail.cuisines', fn ($cuisine) => $cuisine->where('cuisines.id', $filters['cuisine']));
         }
         if (filled($filters['halal'] ?? null)) {
-            $kind = $filters['halal'] === 'verified_certification' ? 'certification' : 'declaration';
+            $kind = app(EffectiveHalalStatus::class)->evidenceKind($filters['halal']);
             $query->whereHas('halalEvidence', fn ($evidence) => app(PublicRestaurantEligibility::class)->applyCurrentEvidence($evidence, $kind));
-            if ($kind === 'declaration') {
-                // Certified establishments are classified as certified even if a declaration also exists.
-                $query->whereDoesntHave('halalEvidence', fn ($evidence) => app(PublicRestaurantEligibility::class)->applyCurrentEvidence($evidence, 'certification'));
+            // Filter by the effective classification, preserving stronger evidence precedence.
+            $stronger = $kind === 'declaration' ? ['certification', 'certificate_provided']
+                : ($kind === 'certificate_provided' ? ['certification'] : []);
+            foreach ($stronger as $pathway) {
+                $query->whereDoesntHave('halalEvidence', fn ($evidence) => app(PublicRestaurantEligibility::class)->applyCurrentEvidence($evidence, $pathway));
             }
         }
         $search = $filters['q'] ?? '';

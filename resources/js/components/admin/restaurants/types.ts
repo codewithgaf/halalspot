@@ -10,6 +10,7 @@ export type DirectoryRestaurant = {
     effective_halal_status?:
         | 'unknown'
         | 'verified_certification'
+        | 'certificate_provided'
         | 'self_declared';
 };
 

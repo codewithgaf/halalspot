@@ -17,9 +17,9 @@ class AuditRestaurantEligibility extends Command
     {
         $required = [
             'places' => ['publication_status', 'locality_code', 'trust_scope_fingerprint', 'lifecycle_revision'],
-            'halal_issuers' => ['status', 'reassess_by', 'verification_epoch'],
+            'halal_issuers' => ['status', 'reassess_by', 'verification_epoch', 'abbreviation'],
             'restaurant_halal_evidence' => ['scope_fingerprint', 'valid_until'],
-            'restaurant_halal_decisions' => ['decision', 'reassess_by', 'issuer_verification_epoch'],
+            'restaurant_halal_decisions' => ['decision', 'reassess_by', 'issuer_verification_epoch', 'review_checks', 'reviewed_document_sha256'],
             'place_geographic_verifications' => ['source_key', 'expires_at', 'invalidated_at', 'invalidated_by'],
         ];
         $missing = [];

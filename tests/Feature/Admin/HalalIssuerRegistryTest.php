@@ -39,11 +39,11 @@ function issuerAssessment(int $revision = 0): array
 
 it('seeds all founder candidates pending without overwriting any existing decision', function () {
     $this->seed(HalalIssuerCandidateSeeder::class);
-    expect(HalalIssuer::count())->toBe(8)
-        ->and(HalalIssuer::where('status', 'pending')->count())->toBe(8);
+    expect(HalalIssuer::count())->toBe(15)
+        ->and(HalalIssuer::where('status', 'pending')->count())->toBe(15);
     HalalIssuer::where('key', 'idcp')->update(['status' => 'suspended']);
     $this->seed(HalalIssuerCandidateSeeder::class);
-    expect(HalalIssuer::count())->toBe(8)
+    expect(HalalIssuer::count())->toBe(15)
         ->and(HalalIssuer::where('key', 'idcp')->first()->status)->toBe('suspended');
 });
 

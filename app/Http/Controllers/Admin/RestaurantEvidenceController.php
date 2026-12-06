@@ -34,13 +34,17 @@ class RestaurantEvidenceController extends Controller
             'restaurant' => $place->only(['id', 'name', 'city', 'publication_status']),
             'effectiveStatus' => $status->forPlace($place),
             'canSubmit' => $request->user()->can('submitHalalEvidence', $place),
+            'canReviewDocuments' => $request->user()->can('reviewHalalDocuments', $place),
+            'documentReviewEnabled' => filled(config('halal.document_review_policy_version')),
+            'issuers' => HalalIssuer::query()->orderBy('name')->get(['key', 'name', 'abbreviation', 'status']),
+            'canRegisterIssuer' => $request->user()->can('manageReference', HalalIssuer::class),
             'canReview' => $request->user()->can('reviewHalalEvidence', $place),
             'intakeEnabled' => filled(config('halal.intake_policy_version')),
             'approvalEnabled' => filled(config('halal.review_policy_version')),
             'canManageIssuers' => $request->user()->can('manage', HalalIssuer::class),
             'declarationsEnabled' => (bool) config('halal.declarations_enabled'),
             'evidence' => $place->halalEvidence()
-                ->with(['decisions' => fn ($query) => $query->reorder()->orderByDesc('id')])
+                ->with(['issuer', 'decisions' => fn ($query) => $query->reorder()->orderByDesc('id')])
                 ->orderByDesc('id')->paginate(10)->through(fn (RestaurantHalalEvidence $item): array => [
                     'id' => $item->id,
                     'kind' => $item->kind,
@@ -56,6 +60,7 @@ class RestaurantEvidenceController extends Controller
                     'valid_from' => $item->valid_from->toDateString(),
                     'valid_until' => $item->valid_until->toDateString(),
                     'submitted_at' => $item->submitted_at->toISOString(),
+                    'issuer_name' => $item->issuer?->name,
                     'document_url' => route('admin.restaurants.evidence.document', [$place, $item]),
                     'latest_decision_id' => $item->decisions->first()?->id,
                     'decisions' => $item->decisions->map(fn ($decision): array => [
@@ -64,6 +69,7 @@ class RestaurantEvidenceController extends Controller
                         'reason' => $decision->reason,
                         'source_reference' => $decision->source_reference,
                         'review_policy_version' => $decision->review_policy_version,
+                        'review_checks' => $decision->review_checks,
                         'reviewed_by' => $decision->reviewed_by,
                         'decided_at' => $decision->decided_at->toISOString(),
                         'reassess_by' => $decision->reassess_by,

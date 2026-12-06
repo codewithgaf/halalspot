@@ -2,6 +2,7 @@
 
 use App\Models\HalalIssuer;
 use App\Models\Place;
+use App\Models\RestaurantHalalDecision;
 use App\Models\RestaurantHalalEvidence;
 use App\Models\User;
 use App\Services\Halal\EvidenceScope;
@@ -11,7 +12,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
 
-it('holds restaurant submission and issuer locks through approval across independent PostgreSQL sessions', function () {
+it('holds restaurant submission and issuer locks through approval across independent PostgreSQL sessions', function (string $reviewDecision) {
     if (DB::getDriverName() !== 'pgsql') {
         $this->markTestSkipped('Requires independent PostgreSQL sessions.');
     }
@@ -37,7 +38,7 @@ it('holds restaurant submission and issuer locks through approval across indepen
         (new RolePermissionSeeder)->run();
         $user = User::factory()->create(['email' => 'locks-'.$token.'@example.test']);
         $user->assignRole('administrator');
-        $user->givePermissionTo('certifications.verify');
+        $user->givePermissionTo($reviewDecision === 'approved' ? 'certifications.verify' : 'halal-evidence.review');
         $place = Place::create(['name' => 'Synthetic concurrent kitchen', 'slug' => 'locks-'.$token, 'city' => 'City of Iligan']);
         $issuer = new HalalIssuer;
         $issuer->forceFill([
@@ -58,7 +59,8 @@ it('holds restaurant submission and issuer locks through approval across indepen
         ])->save();
         $a->beginTransaction();
         $decision = app(RestaurantEvidenceWorkflow::class)->decide($user, $place, $evidence, [
-            'decision' => 'approved', 'reason' => 'Synthetic source verification completed in isolated concurrent test.',
+            ...($reviewDecision === 'document_accepted' ? array_fill_keys(RestaurantHalalDecision::DOCUMENT_CHECKS, true) : []),
+            'decision' => $reviewDecision, 'reason' => 'Synthetic source verification completed in isolated concurrent test.',
             'source_reference' => 'Synthetic test-only source reference', 'expected_decision_id' => null,
             'scope_confirmed' => true, 'provenance_confirmed' => true, 'current_validity_confirmed' => true,
         ]);
@@ -72,7 +74,7 @@ it('holds restaurant submission and issuer locks through approval across indepen
             }
         }
         $a->commit();
-        expect($b->table('restaurant_halal_decisions')->where('id', $decision->id)->value('decision'))->toBe('approved');
+        expect($b->table('restaurant_halal_decisions')->where('id', $decision->id)->value('decision'))->toBe($reviewDecision);
     } finally {
         DB::setDefaultConnection($original);
         try {
@@ -104,4 +106,4 @@ it('holds restaurant submission and issuer locks through approval across indepen
             DB::purge('evidence_b');
         }
     }
-});
+})->with(['qualified approval' => 'approved', 'administrative acceptance' => 'document_accepted']);

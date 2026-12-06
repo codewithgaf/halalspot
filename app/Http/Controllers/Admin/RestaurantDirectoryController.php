@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Place;
-use App\Services\Places\PublicRestaurantEligibility;
+use App\Services\Halal\EffectiveHalalStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -32,20 +32,15 @@ class RestaurantDirectoryController extends Controller
         $search = trim($validated['search'] ?? '');
         $status = $validated['status'] ?? null;
 
-        $restaurants = Place::query()
-            ->restaurants()
-            ->select(['id', 'name', 'city', 'publication_status'])
+        $halalStatus = app(EffectiveHalalStatus::class);
+        $restaurants = $halalStatus->withStatus(Place::query()->restaurants()->select(['id', 'name', 'city', 'publication_status']))
             ->with(['photos' => fn ($query) => $query->where('is_cover', true)])
-            ->withExists([
-                'halalEvidence as has_current_evidence' => fn ($evidence) => app(PublicRestaurantEligibility::class)->applyCurrentEvidence($evidence),
-                'halalEvidence as has_current_certification' => fn ($evidence) => app(PublicRestaurantEligibility::class)->applyCurrentEvidence($evidence, 'certification'),
-            ])
             ->when($search !== '', fn (Builder $query) => $this->applySearch($query, $search))
             ->when($status !== null, fn (Builder $query) => $query->where('publication_status', $status))
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString()
-            ->through(function (Place $place) use ($request): array {
+            ->through(function (Place $place) use ($request, $halalStatus): array {
                 $cover = $place->photos->first();
 
                 return [
@@ -54,7 +49,7 @@ class RestaurantDirectoryController extends Controller
                     'publication_url' => $request->user()->can('publish', $place) ? route('admin.restaurants.publication.show', $place) : null,
                     'city' => $place->city,
                     'publication_status' => $place->publication_status,
-                    'effective_halal_status' => ! $place->getAttribute('has_current_evidence') ? 'unknown' : ($place->getAttribute('has_current_certification') ? 'verified_certification' : 'self_declared'),
+                    'effective_halal_status' => $halalStatus->fromLoaded($place),
                     'cover_photo_url' => $cover
                         ? route('admin.places.photos.show', [
                             'place' => $place->id,

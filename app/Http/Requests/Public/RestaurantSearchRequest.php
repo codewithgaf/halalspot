@@ -28,7 +28,7 @@ class RestaurantSearchRequest extends FormRequest
             'locality' => ['sometimes', 'required', 'string', Rule::in(['all', ...app(PhilippineLocalityDirectory::class)->codes()])],
             'category' => ['nullable', 'integer', Rule::exists('restaurant_categories', 'id')->where('is_active', true)],
             'cuisine' => ['nullable', 'integer', Rule::exists('cuisines', 'id')->where('is_active', true)],
-            'halal' => ['nullable', Rule::in(['verified_certification', 'self_declared'])],
+            'halal' => ['nullable', Rule::in(['verified_certification', 'certificate_provided', 'self_declared'])],
             'page' => ['nullable', 'integer', 'min:1', 'max:100000'],
         ];
     }

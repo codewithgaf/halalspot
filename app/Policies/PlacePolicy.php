@@ -51,10 +51,23 @@ class PlacePolicy
             && $user->can('certifications.verify');
     }
 
+    public function reviewHalalDocuments(User $user, Place $place): bool
+    {
+        return $user->account_status === 'active'
+            && $user->hasRole('administrator')
+            && $user->can('halal-evidence.review');
+    }
+
+    public function decideHalalEvidence(User $user, Place $place): bool
+    {
+        return $this->reviewHalalEvidence($user, $place) || $this->reviewHalalDocuments($user, $place);
+    }
+
     public function viewHalalEvidence(User $user, Place $place): bool
     {
         return $this->submitHalalEvidence($user, $place)
-            || $this->reviewHalalEvidence($user, $place);
+            || $this->reviewHalalEvidence($user, $place)
+            || $this->reviewHalalDocuments($user, $place);
     }
 
     public function reviewReports(User $user): bool

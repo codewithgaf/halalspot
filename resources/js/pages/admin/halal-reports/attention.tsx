@@ -14,6 +14,7 @@ export default function EvidenceAttention({
         place_id: number;
         name: string;
         kind: string;
+        review_type?: string;
         due: string;
         window: string;
     }>;
@@ -50,7 +51,8 @@ export default function EvidenceAttention({
                         >
                             <h3 className="font-semibold">{evidence.name}</h3>
                             <p className="mt-2 text-sm">
-                                {evidence.window} · {evidence.kind} · Due{' '}
+                                {evidence.window} ·{' '}
+                                {evidence.review_type ?? evidence.kind} · Due{' '}
                                 {evidence.due} (Manila date)
                             </p>
                             <Link

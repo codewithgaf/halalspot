@@ -21,8 +21,12 @@ export default function About() {
 
                 <p className="mt-4 max-w-2xl text-sm leading-7 text-muted-foreground">
                     A restaurant listing does not automatically mean it has
-                    verified halal certification. We distinguish documented
-                    certification, self-declared claims, and unknown status.
+                    verified halal certification. Administrative certificate
+                    acceptance checks documentation consistency only; it does
+                    not verify authenticity, accreditation or religious
+                    compliance. We distinguish qualified verified certification,
+                    administratively accepted certificate documentation,
+                    self-declared claims, and unknown status.
                 </p>
 
                 <Link
