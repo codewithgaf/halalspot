@@ -1,6 +1,14 @@
 # GEO-CR-001 implementation and operating guide
 
-2026-12-07, Asia/Manila. Authority: [requirements-amendment-004-geo-cr-001.md](requirements-amendment-004-geo-cr-001.md). This guide does not authorize real migration, grants, location decisions or publication. Changes remain uncommitted for founder review; no push, merge, deployment or Phase 5 work is included.
+2026-12-07, Asia/Manila. Authority: [requirements-amendment-004-geo-cr-001.md](requirements-amendment-004-geo-cr-001.md). This guide does not authorize real migration, grants, location decisions or publication. The implementation handoff below is preserved; the later integration checkpoint immediately below supersedes its uncommitted/draft/pending-schema statements. Push, merge, deployment and Phase 5 remain outside this checkpoint.
+
+## Current local founder acceptance / integration checkpoint
+
+2026-12-07 read-only inspection confirms 23 applied migrations with none pending, 15 issuer references, the previously authorized direct location/document/reference permissions for administrator ID 2, and Seafood Tail ID 20 published with a retained lifecycle audit. Evidence #2 remains administratively accepted, with matching scope and certificate-provided classification. Administrator location proof #1 is recorded, nonsynthetic, matching and noninvalidated. Current readiness is satisfied and the public predicate includes the restaurant. This corroborates the founder's reported successful local workflow; visible controls do not establish manually tested interaction outcomes.
+
+Implementation commit: `0f88e1e`. Founder QA and UI/UX backlog are documented separately; no backlog implementation is authorized here. The pending-migration/grant instructions below are historical prerequisites for another environment, **not instructions to rerun the already applied local migration or regrant this account**. Production deployment remains unverified/unauthorized. See qa.md, geo-cr-001-source-review.md and ui-ux-improvement-backlog.md.
+
+The geographic timestamp correction preserves existing data. Stored proof #1 expiry remains **2026-12-07 15:59:59 Asia/Manila**; Evidence #2's independent printed expiry/reassessment remains **2026-12-09**. Review/renew through the normal authorized workflow as needed; do not backfill or automatically extend. The certificate-address discrepancy remains unresolved without genuine supporting reconciliation evidence. No real restaurant, permission, proof, evidence or audit record was changed by integration.
 
 ## Starting state actually inspected
 
@@ -30,7 +38,7 @@ Publication shows restaurant information, location confirmation, current halal d
 
 `places.confirm-location` requires an active administrator, `places.update`, and normal privileged MFA. `places.publish` alone is insufficient. No role receives the new permission by default. Qualified halal/accreditation permissions are unchanged. The migration/seeder only define the new permission; do not run a seeder to appoint a real user.
 
-## Exact next founder actions
+## Earlier implementation handoff / prerequisites for another environment
 
 1. Review the uncommitted diff, versioned policy, screenshots and QA. Suggested commit: `feat(geography): add administrator location confirmation`. This task does not commit or push.
 2. Separately authorize a backed-up local schema/code update. Inspect `php artisan migrate:status` and `php artisan migrate --pretend`; only the new 2026-12-07 migration should be pending. Never use reset/refresh/fresh or destructive seeders. The changed code needs the matching schema before normal application use.
@@ -67,9 +75,9 @@ Development uses focused feature checks and guarded SQLite/PostgreSQL databases;
 
 Independent authoritative geographic containment is deferred, rather than remaining an MVP onboarding gate. Production tile suitability, declaration advisory approval, retention/backup operations, remote CI and founder release/manual acceptance remain separate. External-service spending remains ₱0. No dependency, API, PostGIS or boundary import was added.
 
-## Changed file inventory
+## Implementation/review file inventory
 
-37 implementation/review paths, including four PNG screenshots (the original 36 plus source review). No historical migration or approved decision file is changed.
+37 implementation/review paths committed in `0f88e1e`, including four PNG screenshots (the original 36 plus source review). Later documentation-only QA/backlog changes are separate. No historical migration or approved decision file is changed.
 
 ```text
 app/Console/Commands/AuditRestaurantEligibility.php

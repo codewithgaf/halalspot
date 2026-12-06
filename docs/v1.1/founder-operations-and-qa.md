@@ -39,3 +39,7 @@ Use actual local drafts for private management only. Complete public demonstrati
 - Check 390px mobile and 1280px desktop in light/dark themes for overflow, readable popup/attribution, controls and bottom navigation. Broader screen-reader/WCAG testing, live tile coverage and founder acceptance remain unverified until performed.
 
 The isolated automated sequence is `npm run build` followed by `CI=true npm run test:e2e`. It resets only the guarded browser database/media and never the real local database. Do not run two browser suites simultaneously. For local CI-mode execution, ensure a stale development public/hot pointer is not selecting an inactive Vite server; do not remove a pointer belonging to an active unrelated development session.
+
+## Local founder acceptance — 2026-12-07
+
+Seafood Tail ID 20 has now completed the founder-reported local document acceptance, location confirmation and publication workflow. Read-only checks corroborate 23 applied migrations and published/currently eligible state with history. This supersedes earlier local draft/pending-schema statements; do not rerun the local migration or overwrite existing setup. See the latest qa.md checkpoint for actual observation boundaries, and ui-ux-improvement-backlog.md for the separate unimplemented findings. The certificate-address discrepancy remains unresolved, and existing stored geographic expiry has not been shifted or extended. No visible directions/save/report control is evidence of a manually tested interaction by itself.
