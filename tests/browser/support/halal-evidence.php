@@ -19,6 +19,12 @@ if (getenv('APP_ENV') !== 'testing') {
 }
 $app = require dirname(__DIR__, 3).'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
+// Laravel's uncaught CLI renderer writes formatted errors to stdout and may
+// exit successfully. Preserve stdout for fixture payloads and fail the caller.
+set_exception_handler(static function (Throwable $exception): never {
+    fwrite(STDERR, 'Evidence fixture failed: '.$exception::class.': '.$exception->getMessage().PHP_EOL);
+    exit(1);
+});
 $expected = realpath(base_path('playwright/.cache/database.sqlite'));
 $storage = realpath(base_path('playwright/.cache/private-storage'));
 if (! $app->environment('testing') || DB::getDefaultConnection() !== 'sqlite' || $expected === false

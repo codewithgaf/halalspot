@@ -6,6 +6,10 @@ export default defineConfig({
 
     fullyParallel: true,
 
+    // Fixtures and HTTP requests share one mutable SQLite database/media root.
+    // Parallel workers require isolated databases before they can be enabled.
+    workers: 1,
+
     reporter: 'list',
 
     use: {
